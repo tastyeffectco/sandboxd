@@ -63,7 +63,7 @@ func TestWorkerPresetRestartsAfterTask(t *testing.T) {
 // task (Vite + uvicorn --reload handle live reload), and Next.js keeps its
 // restart behavior unchanged.
 func TestRestartAfterTaskScoping(t *testing.T) {
-	for _, id := range []string{"react-vite", "fastapi"} {
+	for _, id := range []string{"react-vite", "fastapi", "expo"} {
 		p, _ := Get(id)
 		if strings.Contains(p.Manifest, "restart_after_task") {
 			t.Errorf("%s must not use restart_after_task (has live reload):\n%s", id, p.Manifest)
@@ -116,6 +116,7 @@ func TestTemplatesIgnoreDependencies(t *testing.T) {
 		"react-standard":        {"node_modules", "dist", ".vite", ".env"},
 		"node-express-standard": {"node_modules", ".env"},
 		"fastapi-standard":      {".venv", "__pycache__", ".env"},
+		"expo-standard":         {"node_modules", ".expo", "dist", ".env"},
 	} {
 		data, err := os.ReadFile(filepath.Join(repo, "image", "templates", template, ".gitignore"))
 		if err != nil {
@@ -146,5 +147,68 @@ func TestPresetsShipTemplatesAndServePort3000(t *testing.T) {
 		if strings.Contains(p.Manifest, "\nweb:") && !strings.Contains(p.Manifest, "port: 3000") {
 			t.Errorf("%s: web process must serve port 3000", p.ID)
 		}
+	}
+}
+
+// The Expo preset serves the web preview and the Expo Go manifest on port 3000,
+// keeps Metro's file watching on (no CI=1, which turns reloads off), and runs a
+// build check that writes only to /tmp so it can't disturb the dev server.
+func TestExpoPreset(t *testing.T) {
+	p, ok := Get("expo")
+	if !ok {
+		t.Fatal("expo preset missing")
+	}
+	if p.Template != "expo-standard" || p.Label != "Mobile app (Expo)" {
+		t.Errorf("expo preset: template %q label %q", p.Template, p.Label)
+	}
+	for _, want := range []string{
+		"[ -x node_modules/.bin/expo ] || pnpm install;",
+		"expo start --web --port 3000",
+		"EXPO_NO_TELEMETRY=1",
+		"port: 3000",
+		`health_path: "/"`,
+		"expo export --platform web --output-dir /tmp/",
+	} {
+		if !strings.Contains(p.Manifest, want) {
+			t.Errorf("expo manifest missing %q:\n%s", want, p.Manifest)
+		}
+	}
+	if strings.Contains(p.Manifest, "CI=1") {
+		t.Error("expo manifest must not set CI=1: Metro then stops watching files")
+	}
+	listed := false
+	for _, q := range List() {
+		listed = listed || q.ID == "expo"
+	}
+	if !listed {
+		t.Error("expo preset not listed")
+	}
+}
+
+// The Expo template needs a flat node_modules for Metro, a lockfile for a
+// reproducible install, and a brief for the coding agents.
+func TestExpoTemplateFiles(t *testing.T) {
+	_, thisFile, _, _ := runtime.Caller(0)
+	dir := filepath.Join(filepath.Dir(thisFile), "..", "..", "..", "image", "templates", "expo-standard")
+	npmrc, err := os.ReadFile(filepath.Join(dir, ".npmrc"))
+	if err != nil || !strings.Contains(string(npmrc), "node-linker=hoisted") {
+		t.Errorf(".npmrc must set node-linker=hoisted (err=%v)", err)
+	}
+	agents, err := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
+	if err != nil {
+		t.Fatalf("AGENTS.md missing: %v", err)
+	}
+	for _, want := range []string{"npx expo install", "Expo Go", "port 3000", "web preview"} {
+		if !strings.Contains(string(agents), want) {
+			t.Errorf("AGENTS.md should mention %q", want)
+		}
+	}
+	for _, f := range []string{"pnpm-lock.yaml", "package.json", "app.json", "src/app/index.tsx", "src/app/_layout.tsx"} {
+		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
+			t.Errorf("%s missing: %v", f, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "node_modules")); err == nil {
+		t.Error("node_modules must not ship in the template")
 	}
 }

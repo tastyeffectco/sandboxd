@@ -25,10 +25,12 @@ import { VersionsPanel } from './VersionsPanel'
 import { SecretsPanel } from './SecretsPanel'
 import { DeployModal } from './DeployModal'
 import { slugKey, splitInline } from './brain'
+import { EXPO_PRESET } from './expoGo'
 
 // Code-split the CodeMirror editor: it's the app's heaviest dependency and only
 // needed on the Files tab, so it loads on demand rather than in the main bundle.
 const CodeEditor = lazy(() => import('./CodeEditor').then((m) => ({ default: m.CodeEditor })))
+const OpenOnPhone = lazy(() => import('./ExpoPhone').then((m) => ({ default: m.OpenOnPhone })))
 const SandboxTerminal = lazy(() => import('./Terminal').then((m) => ({ default: m.SandboxTerminal })))
 
 const TABS = [
@@ -522,7 +524,7 @@ export function AppView({
             </details>
           </nav>
           <div className={`workspace-content content-${tabName}`}>
-            {tabName === 'overview' && <PreviewPane sb={sb} reloadKey={previewKey} name={app?.name} />}
+            {tabName === 'overview' && <PreviewPane sb={sb} reloadKey={previewKey} name={app?.name} preset={app?.runtime_preset} />}
             {tabName === 'runtime' && (
               <div className="runtime-panels">
                 <ProcessesCard
@@ -637,13 +639,21 @@ export function PreviewPane({
   sb,
   reloadKey = 0,
   name = 'app',
+  preset,
 }: {
   sb: Sandbox | null
   reloadKey?: number
   // The project's name picks its bot.
   name?: string
+  // runtime_preset: a mobile (Expo) app previews in a phone frame.
+  preset?: string
 }) {
-  const [size, setSize] = useState<'desktop' | 'mobile'>('desktop')
+  const mobileApp = preset === EXPO_PRESET
+  const [size, setSize] = useState<'desktop' | 'mobile'>(mobileApp ? 'mobile' : 'desktop')
+  const [phoneOpen, setPhoneOpen] = useState(false)
+  useEffect(() => {
+    if (mobileApp) setSize('mobile')
+  }, [mobileApp])
   const [nonce, setNonce] = useState(0)
   const [blocked, setBlocked] = useState(false)
   const url = sb?.preview?.url
@@ -697,6 +707,12 @@ export function PreviewPane({
             <Icon name="phone" size={16} />
           </button>
         </div>
+        {mobileApp && url && (
+          <Btn sm onClick={() => setPhoneOpen(true)} data-testid="open-on-phone">
+            <Icon name="phone" size={14} />
+            Open on your phone
+          </Btn>
+        )}
         {url && (
           <a
             className="icon-button"
@@ -709,7 +725,12 @@ export function PreviewPane({
           </a>
         )}
       </div>
-      <div className={`preview-canvas preview-${size}`}>
+      {phoneOpen && url && (
+        <Suspense fallback={null}>
+          <OpenOnPhone previewURL={url} close={() => setPhoneOpen(false)} />
+        </Suspense>
+      )}
+      <div className={`preview-canvas preview-${size}${mobileApp ? ' preview-expo' : ''}`}>
         {ready && !blocked ? (
           <iframe key={`${url}-${nonce}-${reloadKey}`} title="App preview" src={url} data-testid="preview" />
         ) : (

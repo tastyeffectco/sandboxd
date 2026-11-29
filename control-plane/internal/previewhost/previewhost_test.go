@@ -99,3 +99,27 @@ func TestParseStyleAndTag(t *testing.T) {
 		t.Errorf("New flat eu1: %+v %v", s, err)
 	}
 }
+
+func TestPublicURL(t *testing.T) {
+	nested := Scheme{Domain: "ex.com"}
+	cases := []struct {
+		name, forced string
+		tls          bool
+		port, want   string
+	}{
+		{"plain http default port", "", false, "80", "http://s-ABC-3000.preview.ex.com"},
+		{"http on a shared host port", "", false, "18080", "http://s-ABC-3000.preview.ex.com:18080"},
+		{"tls", "", true, "443", "https://s-ABC-3000.preview.ex.com"},
+		{"forced https behind a terminator", "https", false, "8080", "https://s-ABC-3000.preview.ex.com"},
+		{"desktop localhost", "", false, "8080", "http://s-ABC-3000.preview.ex.com:8080"},
+	}
+	for _, c := range cases {
+		if got := nested.PublicURL("ABC", 3000, c.forced, c.tls, c.port); got != c.want {
+			t.Errorf("%s: got %q want %q", c.name, got, c.want)
+		}
+	}
+	flat := Scheme{Domain: "ex.com", Style: StyleFlat, Tag: "dev"}
+	if got := flat.PublicURL("ABC", 3000, "", true, "443"); got != "https://s-ABC-3000--dev.ex.com" {
+		t.Errorf("flat: got %q", got)
+	}
+}

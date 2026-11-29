@@ -26,7 +26,7 @@ type Preset struct {
 }
 
 // order fixes the display order of List().
-var order = []string{"react-vite", "nextjs", "node-express", "fastapi", "worker"}
+var order = []string{"react-vite", "nextjs", "expo", "node-express", "fastapi", "worker"}
 
 var registry = map[string]Preset{
 	"react-vite": {
@@ -65,6 +65,30 @@ web:
   restart_after_task: true
 build:
   command: ""
+`,
+		Capabilities: []string{"node", "pnpm"},
+	},
+	"expo": {
+		ID: "expo", Label: "Mobile app (Expo)",
+		Description: "An Android and iPhone app with Expo. Preview it here, open it on your phone with Expo Go.",
+		Template:    "expo-standard",
+		// One port serves both: the web preview, and the Expo Go manifest +
+		// bundles when a phone asks (expo-platform header). Metro listens on all
+		// interfaces, so Traefik reaches it without --host. runtimed sets
+		// EXPO_PACKAGER_PROXY_URL to the public preview URL (RUNTIMED_PREVIEW_URL)
+		// so the manifest sends the phone back through the preview route.
+		// No CI=1: it turns off Metro's file watching (no reload after edits);
+		// stdin is not a terminal, so expo never prompts anyway. Metro reloads
+		// on its own, so no restart_after_task.
+		// The build check exports the web bundle to /tmp (~20s for the starter):
+		// it never writes into the app, so it can't disturb the dev server.
+		Manifest: `version: 1
+web:
+  command: "[ -x node_modules/.bin/expo ] || pnpm install; EXPO_NO_TELEMETRY=1 pnpm exec expo start --web --port 3000"
+  port: 3000
+  health_path: "/"
+build:
+  command: "pnpm exec expo export --platform web --output-dir /tmp/expo-check"
 `,
 		Capabilities: []string{"node", "pnpm"},
 	},

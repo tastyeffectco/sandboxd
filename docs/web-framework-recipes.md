@@ -31,7 +31,7 @@ See [`sandbox-manifest.md`](./sandbox-manifest.md) for the full schema and
 
 - A **preset** scaffolds a *new* app: starter files baked into an image template +
   Go code + capabilities. Heavyweight; only a handful exist (`react-vite`,
-  `nextjs`, `node-express`, `fastapi`, `worker`).
+  `nextjs`, `expo`, `node-express`, `fastapi`, `worker`).
 - A **recipe** just configures an *existing* (imported) repo: a `sandbox.yaml` text
   + a detect rule + notes. **Pure data, never executed, never written by core.**
 

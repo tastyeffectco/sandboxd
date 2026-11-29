@@ -774,6 +774,13 @@ Use the tools rather than building things inside this workspace.
   channels (Telegram...). Give them work that suits them: research, watching
   something, recurring jobs.
 
+## Mobile apps
+
+For a mobile, phone, Android or iPhone app (also React Native, Flutter, Swift
+or Kotlin), call create_app with stack "expo". Tell the user they can see it
+right away in the preview, and try it on their own phone with the free Expo Go
+app: "Open on your phone" in the app's preview shows a code to scan.
+
 ## Installing a project the user names
 
 1. Check it can run here before installing: read its README and

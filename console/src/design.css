@@ -1138,6 +1138,24 @@ hr {
   outline: 1px solid var(--border-2);
   box-shadow: var(--shadow-3), 0 0 0 1px rgb(var(--tint) / 0.06) inset;
 }
+/* Mobile (Expo) app: a phone-shaped screen, not taller than a real phone. */
+.preview-expo > iframe {
+  max-height: 844px;
+}
+.expo-phone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.expo-qr {
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border-2);
+  box-shadow: var(--shadow-2);
+}
 .preview-placeholder {
   text-align: center;
   max-width: 360px;

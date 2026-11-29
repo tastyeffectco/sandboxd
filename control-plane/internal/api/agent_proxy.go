@@ -147,8 +147,8 @@ var agentTools = []mcpTool{
 		obj(map[string]any{
 			"idea": map[string]any{"type": "string", "description": "What the app should do, in plain words"},
 			"name": map[string]any{"type": "string", "description": "Optional short app name"},
-			"stack": map[string]any{"type": "string", "enum": []string{"react-vite", "nextjs", "node-express", "fastapi"},
-				"description": "Optional; React/Vite when omitted"},
+			"stack": map[string]any{"type": "string", "enum": []string{"react-vite", "nextjs", "node-express", "fastapi", "expo"},
+				"description": "Optional; React/Vite when omitted. expo for a mobile app (Android, iPhone)"},
 		}, "idea")},
 	{"ask_app", "Ask an app's coding agent to change the app (new feature, fix, design change).",
 		obj(map[string]any{

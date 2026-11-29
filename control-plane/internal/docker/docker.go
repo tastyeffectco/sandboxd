@@ -157,6 +157,7 @@ type ContainerJSON struct {
 	Config struct {
 		Image  string            `json:"Image"`
 		Labels map[string]string `json:"Labels"`
+		Env    []string          `json:"Env"`
 	} `json:"Config"`
 	// NetworkSettings is the subset Phase 5's wake-readiness probe
 	// needs: the container's bridge IP on the default network. We

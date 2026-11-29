@@ -183,7 +183,7 @@ curl -s -XPOST $API/v1/sandboxes/$ID/tasks -d '{"prompt":"build a todo app on po
 - **Bring any model:** OpenAI- and Anthropic-compatible endpoints, local servers
   and LiteLLM gateways (including AWS Bedrock). Keys stay encrypted on the
   control plane.
-- **Runtime presets:** React/Vite, Next.js, Node/Express, FastAPI, Worker.
+- **Runtime presets:** React/Vite, Next.js, Mobile app (Expo), Node/Express, FastAPI, Worker.
   [Base image, stacks &amp; presets →](https://sandboxd.io/guides/images-stacks-presets)
 - **Files, Git and secrets:** in-browser editor and diffs, commit and push,
   encrypted write-only secrets per app. Snapshots, fork and restore, activity
