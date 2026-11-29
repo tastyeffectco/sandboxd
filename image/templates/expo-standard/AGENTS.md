@@ -27,6 +27,7 @@ Expo Go app, so it must keep working in both.
   sets up navigation. Keep components and helpers outside `src/app/`.
 - `app.json` — app name, icon and other Expo settings.
 - `.npmrc` sets `node-linker=hoisted`: Metro needs a flat `node_modules`.
+- `metro.config.js` keeps Metro's cache in `node_modules/.cache/metro` so the app wakes fast. Keep it when you change the Metro config.
   Keep it.
 
 ## Checks
