@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { onThemeChange, resolvedTheme, toggleTheme } from './theme'
 import { api, setOnUnauthorized, App as TApp, AgentInstance, Settings, UpgradeState } from './api'
 import { previewReach, type PreviewReach } from './publicurl'
 import { c, font, mono, Card, Input } from './design/kit'
@@ -517,6 +518,7 @@ export default function App({
               <Icon name="code" size={16} />
               <span>Community & feedback</span>
             </a>
+            <ThemeButton />
             {auth.enabled && !signIn && (
               <button onClick={logout} data-testid="nav-logout">
                 <Icon name="logout" size={16} />
@@ -915,5 +917,18 @@ function Palette({ apps, close, onGo }: { apps: TApp[]; close: () => void; onGo:
       </div>
       <p className="field-help">↑ ↓ to choose · Enter to open · Esc to close</p>
     </Dialog>
+  )
+}
+
+// One click between light and dark, always in the sidebar.
+function ThemeButton() {
+  const [theme, setTheme] = useState(resolvedTheme())
+  useEffect(() => onThemeChange(() => setTheme(resolvedTheme())), [])
+  const next = theme === 'dark' ? 'light' : 'dark'
+  return (
+    <button onClick={toggleTheme} data-testid="theme-toggle" aria-label={`Switch to ${next} mode`}>
+      <Icon name={next === 'dark' ? 'moon' : 'sun'} size={16} />
+      <span>{next === 'dark' ? 'Dark mode' : 'Light mode'}</span>
+    </button>
   )
 }

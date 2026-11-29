@@ -1,4 +1,4 @@
-/* sandboxd design system: "Night workshop" (dark) and "Paper studio" (light).
+/* sandboxd design system: "Night workshop" (dark) and "Daylight" (light).
    Every screen uses these tokens only (kit.tsx's `c` points at them too),
    never literal colors. The theme is chosen in Settings → Appearance
    (System, Light, Dark) and set as <html data-theme>. */
@@ -23,6 +23,15 @@
   --bad-fg: #ffb3c1;
   --brand-text-grad: linear-gradient(180deg, #fff, #cfc7f0);
   --room-light: 0.13; /* coloured light from the corners */
+  --room-warm: 0.08;
+  --dots: 0; /* halftone dots in the corners (light theme) */
+
+  /* Your own messages in a chat. */
+  --mine-bg: var(--brand-grad);
+  --mine-fg: #ffffff;
+  --mine-shadow: 0 10px 26px -14px rgb(var(--accent-rgb) / 0.85);
+  /* Words picked out in a heading. */
+  --highlight-grad: var(--brand-grad);
 
   /* Surfaces, from the room to the things on the desk. */
   --bg: #0a0a11;
@@ -92,65 +101,84 @@
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* "Paper studio": warm paper, ink text, the crew's colours kept as accents
-   (inspired by calm, readable desktop tools). Same tokens, light values. */
+/* "Daylight": white and warm stone, ink-black actions, a soft sky-blue accent
+   and halftone dots in the corners (after heylinger.com). Same tokens, light
+   values; the crew's own colours stay on the bots. */
 :root[data-theme='light'] {
   color-scheme: light;
 
-  --tint: 26 26 22;
-  --shade: 40 34 20;
-  --shade-k: 0.35;
-  --glass: 250 249 246;
+  --tint: 31 31 31;
+  --shade: 30 28 24;
+  --shade-k: 0.3;
+  --glass: 255 255 255;
   --glass-2: 255 255 255;
-  --accent-rgb: 110 86 207;
-  --coral-rgb: 226 93 60;
-  --mint-rgb: 22 150 104;
-  --bad-rgb: 214 52 82;
-  --sun-rgb: 196 132 20;
+  --accent-rgb: 47 111 181;
+  --coral-rgb: 214 98 66;
+  --mint-rgb: 22 140 98;
+  --bad-rgb: 204 52 76;
+  --sun-rgb: 186 128 22;
   --bad-fg: #b4233f;
-  --brand-text-grad: linear-gradient(180deg, #1f1d2b, #4b3f7a);
-  --room-light: 0.07;
+  --brand-text-grad: linear-gradient(180deg, #1f1f1f, #1f1f1f);
+  --room-light: 0;
+  --room-warm: 0;
+  --dots: 1;
 
-  --bg: #f6f5f1;
-  --bg-2: #fbfaf7;
+  --bg: #ffffff;
+  --bg-2: #f7f6f2;
   --panel: #ffffff;
-  --panel-2: #f3f1eb;
-  --panel-3: #ebe8df;
+  --panel-2: #f4f2ed;
+  --panel-3: #ebe8e1;
   --raised: #ffffff;
-  --overlay: rgba(32, 30, 24, 0.32);
+  --overlay: rgba(31, 31, 31, 0.28);
 
   --fg: #1f1f1f;
-  --fg-2: #33332e;
-  --muted: #62676d;
-  --muted-2: #7a7a70;
-  --faint: #a3a196;
+  --fg-2: #2e2e2b;
+  --muted: #64645f;
+  --muted-2: #7b7b74;
+  --faint: #a6a49b;
 
-  --border: rgb(26 26 22 / 0.08);
-  --border-2: rgb(26 26 22 / 0.13);
-  --border-strong: rgb(26 26 22 / 0.22);
+  --border: rgb(31 31 31 / 0.08);
+  --border-2: rgb(31 31 31 / 0.12);
+  --border-strong: rgb(31 31 31 / 0.2);
 
-  --violet: #6e56cf;
-  --violet-2: #5b45b8;
-  --coral: #e25d3c;
-  --pink: #c2409b;
-  --mint: #169668;
-  --sky: #2f7fc1;
-  --sun: #c48414;
+  --violet: #2f6fb5;
+  --violet-2: #1f1f1f;
+  --coral: #d66242;
+  --pink: #b8458f;
+  --mint: #168c62;
+  --sky: #5d9bdc;
+  --sun: #ba8016;
 
-  --accent-soft: rgb(110 86 207 / 0.1);
-  --accent-line: rgb(110 86 207 / 0.35);
-  --link: #5b45b8;
+  --accent: #2f6fb5;
+  --accent-2: #8fbbe8;
+  --accent-soft: rgb(47 111 181 / 0.08);
+  --accent-line: rgb(47 111 181 / 0.3);
+  --ink: #1f1f1f;
+  --link: #2f6fb5;
   --on-accent: #ffffff;
-  --bad: #d63452;
+  --bad: #cc344c;
 
-  --brand-grad: linear-gradient(135deg, #7c5cff 0%, #b04fe0 50%, #ee6a45 100%);
-  --brand-grad-soft: linear-gradient(135deg, rgb(124 92 255 / 0.12), rgb(238 106 69 / 0.1));
-  --surface-grad: linear-gradient(180deg, #ffffff, #fbfaf7);
+  /* Actions are ink-black pills, not gradients. */
+  --brand-grad: linear-gradient(#1f1f1f, #1f1f1f);
+  --brand-grad-soft: linear-gradient(135deg, rgb(143 187 232 / 0.18), rgb(143 187 232 / 0.06));
+  --surface-grad: linear-gradient(180deg, #ffffff, #ffffff);
+  --highlight-grad: linear-gradient(90deg, #2f6fb5, #8fbbe8);
 
-  --shadow-1: 0 1px 2px rgb(40 34 20 / 0.06);
-  --shadow-2: 0 1px 2px rgb(40 34 20 / 0.05), 0 10px 28px -14px rgb(40 34 20 / 0.18);
-  --shadow-3: 0 1px 2px rgb(40 34 20 / 0.06), 0 28px 70px -24px rgb(40 34 20 / 0.25);
-  --glow: 0 0 0 1px rgb(110 86 207 / 0.3), 0 8px 30px -10px rgb(110 86 207 / 0.35);
+  --mine-bg: #e7f0fa;
+  --mine-fg: #1f1f1f;
+  --mine-shadow: none;
+
+  --shadow-1: 0 1px 2px rgb(30 28 24 / 0.05);
+  --shadow-2: 0 1px 2px rgb(30 28 24 / 0.04), 0 12px 30px -16px rgb(30 28 24 / 0.16);
+  --shadow-3: 0 1px 2px rgb(30 28 24 / 0.05), 0 30px 70px -28px rgb(30 28 24 / 0.22);
+  --glow: 0 0 0 1px rgb(47 111 181 / 0.25), 0 8px 26px -12px rgb(47 111 181 / 0.3);
+
+  --display: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+:root[data-theme='light'] h1,
+:root[data-theme='light'] h2 {
+  letter-spacing: -0.035em;
+  font-weight: 560;
 }
 
 html,
@@ -170,7 +198,24 @@ body::before {
   z-index: 0;
   background:
     radial-gradient(900px 520px at 88% -8%, rgb(var(--accent-rgb) / var(--room-light)), transparent 60%),
-    radial-gradient(700px 480px at -6% 108%, rgb(var(--coral-rgb) / 0.08), transparent 60%);
+    radial-gradient(700px 480px at -6% 108%, rgb(var(--coral-rgb) / var(--room-warm)), transparent 60%);
+}
+/* Halftone dots fading in from two corners (light theme only). */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: calc(0.55 * var(--dots));
+  background-image: radial-gradient(rgb(93 155 220 / 0.55) 1px, transparent 1.6px);
+  background-size: 9px 9px;
+  -webkit-mask-image:
+    radial-gradient(380px 300px at 100% 0%, #000, transparent 70%),
+    radial-gradient(320px 260px at 0% 100%, #000, transparent 70%);
+  mask-image:
+    radial-gradient(380px 300px at 100% 0%, #000, transparent 70%),
+    radial-gradient(320px 260px at 0% 100%, #000, transparent 70%);
 }
 #root {
   position: relative;
@@ -261,7 +306,7 @@ select option {
   border-radius: var(--r-sm);
 }
 .sbx-grad-text {
-  background: var(--brand-grad);
+  background: var(--highlight-grad);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

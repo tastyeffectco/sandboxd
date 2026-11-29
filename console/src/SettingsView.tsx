@@ -9,7 +9,7 @@ import { Dialog } from './design/Dialog'
 import { AgentConnection, ConnectMode } from './AgentConnection'
 import { ModelProviders } from './ModelProviders'
 import { SettingsAI } from './SettingsAI'
-import { ThemePref, themePref, setThemePref } from './theme'
+import { ThemePref, themePref, setThemePref, onThemeChange } from './theme'
 import { ApiKeyRow, ApiKeyAccessSelect, KeyAccess, accessScopes } from './ApiKeys'
 
 // --- source badges: every value on this page is one of these ----------------
@@ -912,9 +912,11 @@ export function SettingsView({
 // Appearance: three choices, applied at once and remembered on this computer.
 function AppearancePicker() {
   const [pref, setPref] = useState<ThemePref>(themePref())
+  // The sidebar's sun/moon button changes it too.
+  useEffect(() => onThemeChange(() => setPref(themePref())), [])
   const options: { id: ThemePref; title: string; note: string }[] = [
     { id: 'system', title: 'Like this computer', note: 'Light by day, dark at night if your computer does' },
-    { id: 'light', title: 'Light', note: 'Warm paper, easy to read' },
+    { id: 'light', title: 'Light', note: 'Clean and bright, easy to read' },
     { id: 'dark', title: 'Dark', note: 'Easy on the eyes at night' },
   ]
   return (
