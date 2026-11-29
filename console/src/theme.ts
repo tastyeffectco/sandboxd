@@ -1,6 +1,7 @@
 // Appearance: Light, Dark, or like this computer (System). The choice is a
 // per-computer convenience kept in localStorage; the theme itself is the
-// <html data-theme> attribute that design/theme.css reads.
+// <html data-theme> attribute that design/theme.css reads. Light is the default
+// until someone picks; the sidebar's sun/moon button flips it in one click.
 export type ThemePref = 'system' | 'light' | 'dark'
 const KEY = 'sandboxd.theme'
 const dark = () => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches
@@ -10,9 +11,9 @@ export function themePref(): ThemePref {
     const v = localStorage.getItem(KEY)
     if (v === 'light' || v === 'dark' || v === 'system') return v
   } catch {
-    /* storage unavailable: follow the computer */
+    /* storage unavailable: use the default */
   }
-  return 'system'
+  return 'light'
 }
 
 export function resolvedTheme(pref = themePref()): 'light' | 'dark' {
@@ -25,6 +26,20 @@ function paint() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#0a0a11' : '#f6f5f1')
   // The desktop app matches its window and title bar buttons.
   window.sandboxdDesktop?.setTheme?.(t)?.catch(() => {})
+  window.dispatchEvent(new Event(CHANGED))
+}
+
+const CHANGED = 'sandboxd-theme'
+
+/** Light ↔ dark in one click (from whatever is showing now). */
+export function toggleTheme() {
+  setThemePref(resolvedTheme() === 'dark' ? 'light' : 'dark')
+}
+
+/** Re-render when the theme changes (sidebar button, Settings, or the computer). */
+export function onThemeChange(fn: () => void) {
+  window.addEventListener(CHANGED, fn)
+  return () => window.removeEventListener(CHANGED, fn)
 }
 
 export function setThemePref(pref: ThemePref) {

@@ -24,6 +24,8 @@ const paths = {
   logout: 'M9 3H3v18h6 M10 12h11 m-5-5 5 5-5 5',
   refresh: 'M20 7a9 9 0 1 0 1 8 M20 2v6h-6',
   edit: 'M4 20h4L19 9l-4-4L4 16z M14 6l4 4',
+  sun: 'M12 2.5v2 M12 19.5v2 M2.5 12h2 M19.5 12h2 M5.3 5.3l1.4 1.4 M17.3 17.3l1.4 1.4 M5.3 18.7l1.4-1.4 M17.3 6.7l1.4-1.4 M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8z',
+  moon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
 }
 export type IconName = keyof typeof paths
 export function Icon({ name, size = 18, style }: { name: IconName; size?: number; style?: CSSProperties }) {

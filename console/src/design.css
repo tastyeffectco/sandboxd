@@ -1365,15 +1365,15 @@ hr {
 .user-message {
   justify-self: end;
   max-width: 88%;
-  background: var(--brand-grad);
-  color: var(--on-accent);
+  background: var(--mine-bg);
+  color: var(--mine-fg);
   padding: 10px 14px;
   border-radius: 16px 16px 5px 16px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 13px;
   line-height: 1.6;
-  box-shadow: 0 10px 26px -14px rgb(var(--accent-rgb) / 0.85);
+  box-shadow: var(--mine-shadow);
 }
 .agent-message {
   font-size: 13px;
@@ -2571,11 +2571,11 @@ hr {
   overflow-wrap: anywhere;
 }
 .bubble.mine {
-  background: var(--brand-grad);
-  color: var(--on-accent);
+  background: var(--mine-bg);
+  color: var(--mine-fg);
   border-bottom-right-radius: 6px;
   white-space: pre-wrap;
-  box-shadow: 0 10px 30px -14px rgb(var(--accent-rgb) / 0.8);
+  box-shadow: var(--mine-shadow);
 }
 .bubble.theirs {
   background: var(--surface-grad), var(--panel);

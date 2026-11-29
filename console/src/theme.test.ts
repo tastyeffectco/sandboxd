@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { installTheme, resolvedTheme, setThemePref, themePref } from './theme'
+import { installTheme, onThemeChange, resolvedTheme, setThemePref, themePref, toggleTheme } from './theme'
 
 const mq = (dark: boolean) =>
   vi.fn().mockReturnValue({ matches: dark, addEventListener: vi.fn() }) as unknown as typeof matchMedia
@@ -10,13 +10,34 @@ afterEach(() => {
 })
 
 describe('appearance', () => {
-  it('follows the computer until the person chooses', () => {
+  it('starts light even when the computer is dark, until the person chooses', () => {
     globalThis.matchMedia = mq(true)
-    expect(themePref()).toBe('system')
+    expect(themePref()).toBe('light')
     installTheme()
-    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(document.documentElement.dataset.theme).toBe('light')
+  })
+
+  it('follows the computer when asked to', () => {
+    setThemePref('system')
+    globalThis.matchMedia = mq(true)
+    expect(resolvedTheme()).toBe('dark')
     globalThis.matchMedia = mq(false)
     expect(resolvedTheme()).toBe('light')
+  })
+
+  it('flips light and dark in one click and tells listeners', () => {
+    globalThis.matchMedia = mq(false)
+    setThemePref('light')
+    let calls = 0
+    const off = onThemeChange(() => calls++)
+    toggleTheme()
+    expect(themePref()).toBe('dark')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    toggleTheme()
+    expect(document.documentElement.dataset.theme).toBe('light')
+    off()
+    toggleTheme()
+    expect(calls).toBe(2)
   })
 
   it('remembers Light or Dark and applies it at once', () => {
