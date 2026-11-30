@@ -4159,3 +4159,26 @@ select.agent-model {
   font-weight: 600;
   cursor: pointer;
 }
+/* Sidebar: a name with what it is underneath (Mobile app, Web app, Agent). */
+.sidebar-label {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+.sidebar-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--faint);
+  white-space: nowrap;
+}
+.sidebar-project.active .sidebar-kind {
+  color: var(--muted);
+}
