@@ -43,7 +43,15 @@ describe('PreviewPane', () => {
     expect(container.querySelector('.preview-canvas.preview-mobile.preview-expo')).not.toBeNull()
     fireEvent.click(screen.getByTestId('open-on-phone'))
     expect(await screen.findByTestId('expo-qr')).toBeTruthy()
-    expect(screen.getByText(/Install Expo Go \(free\)/)).toBeTruthy()
+    // Step 1: get Expo Go, iPhone and Android side by side, each with its store's code.
+    expect(screen.getByText('Get the free Expo Go app')).toBeTruthy()
+    expect(screen.getByTestId('expo-store-ios')).toBeTruthy()
+    expect(screen.getByTestId('expo-store-android')).toBeTruthy()
+    expect(screen.getByText('App Store').closest('a')?.getAttribute('href')).toContain('apps.apple.com')
+    expect(screen.getByText('Google Play').closest('a')?.getAttribute('href')).toContain('host.exp.exponent')
+    // Step 2: how to open it, on each kind of phone.
+    expect(screen.getByText(/open the Camera app/)).toBeTruthy()
+    expect(screen.getByText(/tap “Scan QR code”/)).toBeTruthy()
   })
 
   it('on this computer only, says the phone cannot reach it and shows no QR code', async () => {
@@ -53,5 +61,8 @@ describe('PreviewPane', () => {
     expect(await screen.findByTestId('expo-unreachable')).toBeTruthy()
     expect(screen.getByText(/Your phone can't reach this computer's preview yet/)).toBeTruthy()
     expect(screen.queryByTestId('expo-qr')).toBeNull()
+    // Getting Expo Go still works from here.
+    expect(screen.getByTestId('expo-store-ios')).toBeTruthy()
+    expect(screen.getByTestId('expo-store-android')).toBeTruthy()
   })
 })
