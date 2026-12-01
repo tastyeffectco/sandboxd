@@ -192,6 +192,11 @@ case " $* " in *" --no-console "*) CONSOLE=0 ;; esac
 [ "${SANDBOXD_CONSOLE:-1}" = "0" ] && CONSOLE=0
 PROFILE_ARGS=""
 [ "$CONSOLE" = "1" ] && PROFILE_ARGS="--profile console"
+# Remember the choice: upgrade.sh starts the console unless SANDBOXD_CONSOLE=0.
+if [ "$CONSOLE" = "0" ] && [ -f .env ] && ! grep -q '^SANDBOXD_CONSOLE=0' .env; then
+  tmp="$(mktemp "${TMPDIR:-/tmp}/sandboxd-env.XXXXXX")"; grep -vE '^SANDBOXD_CONSOLE=' .env > "$tmp" || true
+  printf 'SANDBOXD_CONSOLE=0\n' >> "$tmp"; mv "$tmp" .env
+fi
 
 # Stash the console URL + bootstrap key (gitignored, 0600) so ./console-login.sh
 # can show them again anytime.

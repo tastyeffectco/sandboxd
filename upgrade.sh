@@ -181,8 +181,20 @@ bold "3/4 · Building + restarting the stack"
 # agent/model support). Rebuild the base image when anything that feeds it
 # changed between the two commits; if history is too shallow to tell, rebuild
 # to be safe. Force with:  ./upgrade.sh --rebuild-base
+# An install that runs the official release images (install.sh --pull, the
+# desktop app) upgrades the same way it installed: pull the new release's
+# images and verify their signatures, instead of building everything from
+# source and re-tagging it under the previous release's names.
+PULLED=0
+prev_tag="${SANDBOXD_IMAGE##*:}"
+if [ -n "$prev_tag" ] &&
+   [ "${SANDBOXD_IMAGE:-}" = "ghcr.io/tastyeffectco/sandboxd-base:$prev_tag" ] &&
+   [ "${SANDBOXD_CONTROL_PLANE_IMAGE:-}" = "ghcr.io/tastyeffectco/sandboxd-control-plane:$prev_tag" ]; then
+  PULLED=1
+fi
 BASE_IMAGE="${SANDBOXD_IMAGE:-sandboxd-base:0.3.0}"
 NEED_BASE=0
+[ "$PULLED" = 1 ] && NEED_BASE=skip
 case " $* " in *" --rebuild-base "*) NEED_BASE=1 ;; esac
 if [ "$NEED_BASE" = 0 ]; then
   if git cat-file -e "$PREV_SHA" 2>/dev/null; then
@@ -193,7 +205,9 @@ if [ "$NEED_BASE" = 0 ]; then
     NEED_BASE=1   # shallow history — can't prove it's unchanged
   fi
 fi
-if [ "$NEED_BASE" = 1 ]; then
+if [ "$NEED_BASE" = skip ]; then
+  info "official release images — pulling the new release's signed images"
+elif [ "$NEED_BASE" = 1 ]; then
   info "sandbox base image sources changed — rebuilding $BASE_IMAGE (runtimed lives here)"
   DOCKER="$DOCKER" SANDBOXD_IMAGE="$BASE_IMAGE" bash image/build.sh "${BASE_IMAGE##*:}"
   ok "base image rebuilt: $BASE_IMAGE"
@@ -215,9 +229,28 @@ $DOCKER build -q -t "sandboxd-upgrader:${SANDBOXD_VERSION}" image/upgrader >/dev
   tmp="$(mktemp "${TMPDIR:-/tmp}/sandboxd-env.XXXXXX")"; grep -vE '^SANDBOXD_UPGRADER_IMAGE=' .env > "$tmp" 2>/dev/null || true
   printf 'SANDBOXD_UPGRADER_IMAGE=sandboxd-upgrader:%s\n' "$SANDBOXD_VERSION" >> "$tmp"; mv "$tmp" .env; } || true
 export SANDBOXD_GIT_COMMIT="$(git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
-info "building $SANDBOXD_VERSION ($SANDBOXD_GIT_COMMIT)"
-$COMPOSE $BUILD_PROFILE build
-$COMPOSE $PROFILE up -d
+if [ "$PULLED" = 1 ]; then
+  # acquire_images (shared with install.sh) pulls and verifies the release
+  # images when cosign and a clean release tag allow it, else builds them.
+  unset SANDBOXD_IMAGE SANDBOXD_CONTROL_PLANE_IMAGE SANDBOXD_CONSOLE_IMAGE SANDBOXD_IMAGE_TAG
+  REPO_ROOT="$(pwd)"; MODE=auto
+  CONSOLE=0; [ -n "$PROFILE" ] && CONSOLE=1
+  PROFILE_ARGS="$PROFILE"
+  # shellcheck disable=SC1091
+  . scripts/install-images.sh
+  acquire_images
+  tmp="$(mktemp "${TMPDIR:-/tmp}/sandboxd-env.XXXXXX")"
+  grep -vE '^SANDBOXD_(IMAGE|CONTROL_PLANE_IMAGE|CONSOLE_IMAGE)=' .env > "$tmp" || true
+  printf 'SANDBOXD_IMAGE=%s\nSANDBOXD_CONTROL_PLANE_IMAGE=%s\nSANDBOXD_CONSOLE_IMAGE=%s\n' \
+    "$SANDBOXD_IMAGE" "$SANDBOXD_CONTROL_PLANE_IMAGE" "$SANDBOXD_CONSOLE_IMAGE" >> "$tmp"
+  mv "$tmp" .env
+  $COMPOSE pull --policy missing traefik >/dev/null 2>&1 || true
+  $COMPOSE $PROFILE up -d --pull never
+else
+  info "building $SANDBOXD_VERSION ($SANDBOXD_GIT_COMMIT)"
+  $COMPOSE $BUILD_PROFILE build
+  $COMPOSE $PROFILE up -d
+fi
 
 # ── 4. health-check; roll back automatically on failure ──────────────
 bold "4/4 · Health check"
@@ -239,7 +272,15 @@ else
   # Re-stamp so the rebuilt image reports the version we actually rolled back to.
   export SANDBOXD_VERSION="$(git describe --tags --match 'v[0-9]*' --always --dirty 2>/dev/null || echo dev)"
   export SANDBOXD_GIT_COMMIT="$(git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
-  $COMPOSE $BUILD_PROFILE build >/dev/null 2>&1 || true
-  $COMPOSE $PROFILE up -d || true
+  if [ "$PULLED" = 1 ]; then
+    # The previous release's images are still here: put back the .env that
+    # names them and start them again; nothing to rebuild.
+    cp "$BK/.env" .env 2>/dev/null || sudo cp "$BK/.env" .env
+    set -a; . ./.env; set +a
+    $COMPOSE $PROFILE up -d --pull never || true
+  else
+    $COMPOSE $BUILD_PROFILE build >/dev/null 2>&1 || true
+    $COMPOSE $PROFILE up -d || true
+  fi
   die "rolled back to $PREV_SHA (database restored from $BK). Inspect logs: $COMPOSE logs sandboxd"
 fi
