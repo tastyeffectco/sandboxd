@@ -85,6 +85,26 @@ sandboxd's public previews.
   address bar." Later, if Electron gains it, install directly.
 - Expo apps get it too: their web version is a PWA.
 
+### 3b. Desktop apps: Electron by default (maintainer's call, 2026-12-01)
+
+For "an app for my computer", the default technology is **Electron**, unless
+the person asks for something else (Tauri, a PWA, ...). Same model as Expo
+for phones:
+
+- A **Desktop app (Electron)** stack: an Electron + Vite + React template.
+  While it's being made, the renderer runs as a web preview on port 3000 in a
+  desktop-window frame (Electron itself needs a screen, which a sandbox
+  doesn't have); the main process stays small and is checked by a build step.
+- **"Build the installer"**: `electron-builder` in the sandbox makes the
+  Windows build (portable .exe / zip; an NSIS installer needs Wine, so it
+  comes later or through a cloud build), and Linux AppImage. Mac .dmg needs a
+  Mac (cloud build later). The desktop app downloads the result and offers
+  **"Install on this computer"**.
+- Until then (phase 1, shipped in #228): the sandboxd agent builds desktop
+  requests as web apps written to be wrapped in Electron later, and explains
+  the browser's Install button.
+- Sidebar label: **Desktop app**.
+
 ### 4. Native builds (APK / iPhone)
 
 - **"Build the Android app (APK)"** and **"Build the iPhone app"** in the app's
@@ -124,7 +144,8 @@ present), `open_on_phone`, `mirror_phone`, and later `build_mobile_app`.
    phone know-how (text only, honest about what's coming).
 2. **Android over USB** (desktop + small engine change): spike first with a
    real phone (Expo Go over `adb reverse`, scrcpy window), then build it.
-3. **PWA install** for web apps.
+3. **PWA install** for web apps, then the **Desktop app (Electron)** stack
+   and its installer build.
 4. **Same Wi-Fi** option.
 5. **Cloud builds** with the person's Expo account: APK first, then iPhone
    via TestFlight.
