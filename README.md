@@ -110,7 +110,7 @@ flowchart LR
 
 <p align="center">
   <b>▶ <a href="https://sandboxd.io/demo/">Try the live demo</a></b> · click around with sample data, nothing to install<br/>
-  <sub>Light or dark: <b>Settings → Appearance</b> follows your computer, or pick one.</sub>
+  <sub>Light or dark: one click on <b>Dark mode / Light mode</b> at the bottom of the sidebar. sandboxd starts light; <b>Settings → Appearance</b> can follow your computer instead.</sub>
 </p>
 
 ## What your crew can do
