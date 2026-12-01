@@ -103,6 +103,17 @@ function portOpen(port) {
 // user input or renderer-supplied command is executed with Windows admin rights.
 const ENABLE_WSL = String.raw`$ErrorActionPreference='Stop'; try { $p=Start-Process -FilePath "$env:SystemRoot\System32\wsl.exe" -ArgumentList '--install','--no-distribution','--web-download' -Verb RunAs -Wait -PassThru; exit $p.ExitCode } catch { Write-Output 'WSL setup was cancelled or could not request administrator permission.'; exit 1 }`
 
+// isNewerRelease reports whether release a (v1.2.3 or 1.2.3) is newer than b.
+// Anything that isn't an exact release (a dev build) is never newer.
+function isNewerRelease(a, b) {
+  const parse = (v) => /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(v).trim())?.slice(1).map(Number)
+  const x = parse(a)
+  const y = parse(b)
+  if (!x || !y) return false
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]
+  return false
+}
+
 function createWindowsEngine({
   dataDir,
   probe,
@@ -112,6 +123,15 @@ function createWindowsEngine({
     try {
       const res = await fetch(ENGINE_URL + '/version', { signal: AbortSignal.timeout(5000) })
       return String((await res.json()).commit || '')
+    } catch {
+      return ''
+    }
+  },
+  // engineVersion reports the running engine's release ("" when unknown).
+  engineVersion = async () => {
+    try {
+      const res = await fetch(ENGINE_URL + '/version', { signal: AbortSignal.timeout(5000) })
+      return String((await res.json()).version || '')
     } catch {
       return ''
     }
@@ -203,7 +223,10 @@ function createWindowsEngine({
         // An engine answers. Update it only when it is ours and the app now pins
         // another release; an engine the user runs themselves is never touched.
         const running = manifest?.installed ? await engineCommit() : ''
-        if (!running || ENGINE_COMMIT.startsWith(running)) {
+        // An engine upgraded from the app ("Upgrade now") is newer than the
+        // release this app pins: keep it. Never move an engine backwards.
+        const newer = !!running && !ENGINE_COMMIT.startsWith(running) && isNewerRelease(await engineVersion(), ENGINE_TAG)
+        if (!running || ENGINE_COMMIT.startsWith(running) || newer) {
           // WSL stops a distro once no Windows process is attached, even with
           // the engine running inside: the app must hold the one it found.
           if (manifest?.installed) hold()
@@ -366,4 +389,4 @@ function createWindowsEngine({
     },
   }
 }
-module.exports = { createWindowsEngine, download, decode, ROOTFS, ENGINE_TAG, ENGINE_COMMIT, ENGINE_URL }
+module.exports = { createWindowsEngine, download, decode, isNewerRelease, ROOTFS, ENGINE_TAG, ENGINE_COMMIT, ENGINE_URL }
