@@ -458,13 +458,14 @@ export function AgentChat({
             )}
             <p>
               {assistant
-                ? 'Ask me for an app, an open-source project from GitHub, a new agent, or a task for one of your agents. I build it, run it and show it to you, on your machine.'
+                ? 'Ask me for an app (for the web or for your phone), an open-source project from GitHub, a new agent, or a task for one of your agents. I build it, run it and show it to you, on your machine.'
                 : 'Describe what to build or change. Your agent can edit files, install packages and run your app.'}
             </p>
             <div className="chat-suggestions">
               {(assistant
                 ? [
                     'Build me a recipe app with a shopping list',
+                    'Make me an app for my phone (iPhone and Android)',
                     'Install Excalidraw for me',
                     'Add a Hermes agent to plan my week',
                     'What did my agents do today?',
