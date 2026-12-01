@@ -301,7 +301,7 @@ export function AppView({
           <div className="workspace-title">
             <Bot who="sandboxd" size={30} />
             <h1>sandboxd</h1>
-            <span className="assistant-sub">Builds apps, installs open-source projects and runs your agents</span>
+            <span className="assistant-sub">Builds web, phone and computer apps, installs free apps and runs your agents</span>
           </div>
         ) : (
           <button className="workspace-title" onClick={() => setRename(app.name)} title="Rename & icon">

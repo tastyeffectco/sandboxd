@@ -4182,3 +4182,36 @@ select.agent-model {
 .sidebar-project.active .sidebar-kind {
   color: var(--muted);
 }
+/* Home's ready-made asks show what each one makes (Web app, Phone app…). */
+.chat-suggestions-kinds {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 720px) {
+  .chat-suggestions-kinds {
+    grid-template-columns: 1fr;
+  }
+}
+.chat-suggestions-kinds > button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  row-gap: 3px;
+}
+.chat-suggestions-kinds .suggestion-kind {
+  grid-column: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: var(--accent);
+}
+.chat-suggestions-kinds .suggestion-text {
+  grid-column: 1;
+}
+.chat-suggestions-kinds > button > svg:last-child {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
