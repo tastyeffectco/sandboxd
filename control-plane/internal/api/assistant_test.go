@@ -335,8 +335,8 @@ func TestAssistantBuildsMobileAppsWithExpo(t *testing.T) {
 			continue
 		}
 		stack := tool.InputSchema["properties"].(map[string]any)["stack"].(map[string]any)
-		if !slices.Contains(stack["enum"].([]string), "expo") {
-			t.Errorf("create_app stack enum %v: missing expo", stack["enum"])
+		if !slices.Contains(stack["enum"].([]string), "expo") || !slices.Contains(stack["enum"].([]string), "desktop") {
+			t.Errorf("create_app stack enum %v: missing expo or desktop", stack["enum"])
 		}
 	}
 }

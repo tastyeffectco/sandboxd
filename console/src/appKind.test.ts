@@ -8,5 +8,6 @@ describe('appKind', () => {
     expect(appKind({ runtime_preset: 'nextjs' }).label).toBe('Web app')
     expect(appKind({}).label).toBe('Web app')
     expect(appKind({ runtime_preset: 'worker' }).label).toBe('Background job')
+    expect(appKind({ runtime_preset: 'react-vite', tags: ['kind:desktop'] }).label).toBe('Computer app')
   })
 })

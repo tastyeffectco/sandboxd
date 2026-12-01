@@ -814,8 +814,8 @@ step at a time:
 
 For an app for the user's computer (Windows, Mac or Linux), the default
 technology is Electron, unless the user asks for something else. Until
-sandboxd can package desktop apps, build it as a web app (stack "react-vite")
-written so it can be wrapped in Electron later, and tell the user they can
+sandboxd can package desktop apps, call create_app with stack "desktop": a web
+app written so it can be wrapped in Electron later, shown as a computer app, and tell the user they can
 install it on their computer now from Edge or Chrome (Install in the address
 bar); a real installer (.exe, .dmg) is coming.
 

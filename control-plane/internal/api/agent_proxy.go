@@ -140,6 +140,10 @@ type agentAppRow struct {
 	Tags             []string `json:"tags"`
 }
 
+// appKindDesktopTag marks an app made for the user's computer (shown as
+// "Computer app" in the console).
+const appKindDesktopTag = "kind:desktop"
+
 var agentTools = []mcpTool{
 	{"list_apps", "List the user's sandboxd apps with their status and preview links.", obj(map[string]any{})},
 	{"create_app", "Create a new web app on sandboxd from an idea. A coding agent builds it in its own workspace; " +
@@ -147,8 +151,8 @@ var agentTools = []mcpTool{
 		obj(map[string]any{
 			"idea": map[string]any{"type": "string", "description": "What the app should do, in plain words"},
 			"name": map[string]any{"type": "string", "description": "Optional short app name"},
-			"stack": map[string]any{"type": "string", "enum": []string{"react-vite", "nextjs", "node-express", "fastapi", "expo"},
-				"description": "Optional; React/Vite when omitted. expo for a mobile app (Android, iPhone)"},
+			"stack": map[string]any{"type": "string", "enum": []string{"react-vite", "nextjs", "node-express", "fastapi", "expo", "desktop"},
+				"description": "Optional; React/Vite when omitted. expo for a mobile app (Android, iPhone); desktop for an app for the user's computer"},
 		}, "idea")},
 	{"ask_app", "Ask an app's coding agent to change the app (new feature, fix, design change).",
 		obj(map[string]any{
@@ -275,12 +279,18 @@ func (s *Server) agentTool(ctx context.Context, h *store.AgentInstance, name str
 		if appName == "" {
 			appName = strings.Join(strings.Fields(idea)[:min(6, len(strings.Fields(idea)))], " ")
 		}
+		stack, tags := args["stack"], []string{"created-by:" + h.Name}
+		if stack == "desktop" {
+			// A computer app is a web app written to be wrapped in Electron
+			// later; the tag lets sandboxd show it as a computer app.
+			stack, tags = "react-vite", append(tags, appKindDesktopTag)
+		}
 		var app struct {
 			ID string `json:"id"`
 		}
 		if err := s.agentCall(ctx, h, http.MethodPost, "/v1/apps", map[string]any{
-			"name": truncate(appName, 80), "description": truncate(idea, 2000), "runtime_preset": args["stack"],
-			"tags": []string{"created-by:" + h.Name},
+			"name": truncate(appName, 80), "description": truncate(idea, 2000), "runtime_preset": stack,
+			"tags": tags,
 		}, &app); err != nil {
 			return "", err
 		}
