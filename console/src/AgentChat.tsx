@@ -421,6 +421,7 @@ export function AgentChat({
           providers={providers}
           disabled={!!active}
           onConnect={goSettings}
+          onImported={loadOptions}
           more={
             <>
               <AgentPicker

@@ -4215,3 +4215,13 @@ select.agent-model {
   grid-column: 2;
   grid-row: 1 / span 2;
 }
+/* AI menu: a subscription signed in on this computer, one click to import. */
+.ai-import .ai-import-action {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: var(--accent);
+  background: rgb(var(--accent-rgb) / 0.1);
+}
