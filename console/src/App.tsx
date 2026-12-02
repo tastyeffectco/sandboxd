@@ -23,6 +23,7 @@ import { Avatar } from './design/Avatar'
 import { ProjectIcon } from './design/ProjectIcon'
 import { EditLook } from './EditLook'
 import { catalogIdOf } from './catalog'
+import { appKind } from './appKind'
 import { confirmLeaveWorkspace } from './unsavedChanges'
 import { VersionPill } from './VersionPill'
 import { Login, CreatePassword } from './AuthGate'
@@ -447,7 +448,7 @@ export default function App({
                     size={26}
                     still={a.status !== 'running'}
                   />
-                  <span>{a.name}</span>
+                  <SidebarLabel name={a.name} kind="Agent" icon="spark" />
                   <i className={`agent-dot ${a.status}`} aria-label={a.status} />
                 </button>
                 <button
@@ -488,7 +489,7 @@ export default function App({
                   }}
                 >
                   <ProjectIcon name={a.name} tags={a.tags} logo={catalogIdOf(a.tags)} size={22} still />
-                  <span>{a.name}</span>
+                  <SidebarLabel name={a.name} kind={appKind(a).label} icon={appKind(a).icon} />
                 </button>
                 <button
                   className="sidebar-edit"
@@ -930,5 +931,18 @@ function ThemeButton() {
       <Icon name={next === 'dark' ? 'moon' : 'sun'} size={16} />
       <span>{next === 'dark' ? 'Dark mode' : 'Light mode'}</span>
     </button>
+  )
+}
+
+// A sidebar entry's name, with what it is underneath (Mobile app, Web app, Agent).
+function SidebarLabel({ name, kind, icon }: { name: string; kind: string; icon: IconName }) {
+  return (
+    <span className="sidebar-label">
+      <span className="sidebar-name">{name}</span>
+      <small className="sidebar-kind" data-testid="sidebar-kind">
+        <Icon name={icon} size={10} />
+        {kind}
+      </small>
+    </span>
   )
 }

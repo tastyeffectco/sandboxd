@@ -15,6 +15,7 @@ const paths = {
   chevron: 'm7 10 5 5 5-5',
   monitor: 'M3 3h18v14H3z M8 21h8 M12 17v4',
   phone: 'M7 2h10v20H7z M11 18h2',
+  laptop: 'M4 5h16v11H4z M2 19h20',
   terminal: 'm4 6 6 6-6 6 M13 18h7',
   lock: 'M5 10h14v11H5z M8 10V6a4 4 0 0 1 8 0v4',
   history: 'M3 11a9 9 0 1 1 3 8 M3 4v7h7 M12 7v5l3 2',

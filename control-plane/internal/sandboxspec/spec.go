@@ -32,6 +32,8 @@ type Env struct {
 	PreviewHostTag    string // optional instance tag, flat style only
 	PreviewEntrypoint string
 	PreviewTLS        bool
+	PreviewURLScheme  string // PREVIEW_URL_SCHEME: "" | http | https
+	PublicHTTPPort    string // SANDBOXD_PUBLIC_HTTP_PORT: host-facing port in preview URLs
 	AgentProxyURL     string
 	OpencodeModel     string
 	OpencodeZenPath   string
@@ -58,6 +60,9 @@ func Build(sb *store.Sandbox, e Env) docker.RunSpec {
 	if e.OpencodeZenPath != "" {
 		env = append(env, "SANDBOXD_OPENCODE_ZEN_PATH="+e.OpencodeZenPath)
 	}
+	if u := PreviewURL(sb, e); u != "" {
+		env = append(env, PreviewURLEnv+"="+u)
+	}
 
 	volumes := append([]string{sb.WorkspaceMnt + ":/home/sandbox"}, e.AgentAuthMounts...)
 	if e.DNSResolvConf != "" {
@@ -69,10 +74,7 @@ func Build(sb *store.Sandbox, e Env) docker.RunSpec {
 	// stays preview-less.
 	ports := append([]int(nil), sb.Ports...)
 	if len(ports) > 0 {
-		web := 3000
-		if sb.WebPort.Valid && sb.WebPort.Int64 > 0 {
-			web = int(sb.WebPort.Int64)
-		}
+		web := webPort(sb)
 		found := false
 		for _, p := range ports {
 			if p == web {
@@ -110,6 +112,46 @@ func Build(sb *store.Sandbox, e Env) docker.RunSpec {
 		Labels:      labels,
 		Image:       e.Image,
 	}
+}
+
+// PreviewURLEnv carries the sandbox's own public web preview URL to runtimed,
+// which hands it to the app (EXPO_PACKAGER_PROXY_URL, so Expo Go on a phone
+// loads the app through the preview route).
+const PreviewURLEnv = "RUNTIMED_PREVIEW_URL"
+
+// webPort is the sandbox's resolved web port (3000 unless stored otherwise).
+func webPort(sb *store.Sandbox) int {
+	if sb.WebPort.Valid && sb.WebPort.Int64 > 0 {
+		return int(sb.WebPort.Int64)
+	}
+	return 3000
+}
+
+// PreviewURL is the public URL of the sandbox's web port, or "" for a
+// preview-less sandbox (no ports, e.g. a worker) or an instance without a
+// preview domain. It matches the preview_url the API returns.
+func PreviewURL(sb *store.Sandbox, e Env) string {
+	if len(sb.Ports) == 0 || e.PreviewDomain == "" {
+		return ""
+	}
+	return e.Hosts().PublicURL(sb.ID, webPort(sb), e.PreviewURLScheme, e.PreviewTLS, e.PublicHTTPPort)
+}
+
+// PreviewURLStale reports whether a container was created with a different
+// preview URL than the sandbox has now (PREVIEW_URL_SCHEME, the public port or
+// its web port changed). Its app would keep sending phones to the old URL.
+// A container created before this env existed is not stale on this ground.
+func PreviewURLStale(containerEnv []string, want string) bool {
+	if want == "" {
+		return false
+	}
+	prefix := PreviewURLEnv + "="
+	for _, kv := range containerEnv {
+		if strings.HasPrefix(kv, prefix) {
+			return kv != prefix+want
+		}
+	}
+	return false
 }
 
 // NeedsRecreate reports whether a container should be replaced before start:
