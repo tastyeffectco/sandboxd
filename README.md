@@ -127,6 +127,10 @@ flowchart LR
 - **✨ Apps built on demand.** A habit tracker, a landing page for your bakery, a
   team dashboard. A coding agent builds it in minutes; attach your logo or photos
   and it uses them.
+- **📱 Phone apps too.** Ask for an app for your phone and you get a real
+  iPhone and Android app (Expo / React Native): see it in a phone frame right
+  away, then open it on your own phone with the free Expo Go app. Native builds
+  and a USB cable path for Android are coming. [Mobile apps →](docs/mobile-apps.md)
 - **🧩 Free apps in one click.** Popular open-source apps (whiteboards,
   diagrams, notes, PDF tools, a CAD modeler, a physics simulator…), each tested
   and ready. [Free apps →](docs/free-apps.md)
@@ -183,7 +187,7 @@ curl -s -XPOST $API/v1/sandboxes/$ID/tasks -d '{"prompt":"build a todo app on po
 - **Bring any model:** OpenAI- and Anthropic-compatible endpoints, local servers
   and LiteLLM gateways (including AWS Bedrock). Keys stay encrypted on the
   control plane.
-- **Runtime presets:** React/Vite, Next.js, Node/Express, FastAPI, Worker.
+- **Runtime presets:** React/Vite, Next.js, Mobile app (Expo), Node/Express, FastAPI, Worker.
   [Base image, stacks &amp; presets →](https://sandboxd.io/guides/images-stacks-presets)
 - **Files, Git and secrets:** in-browser editor and diffs, commit and push,
   encrypted write-only secrets per app. Snapshots, fork and restore, activity

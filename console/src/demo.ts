@@ -48,6 +48,7 @@ const sandboxes: Record<string, unknown> = {
 const presets = [
   { id: 'react-vite', label: 'React / Vite', description: 'React + Vite SPA with hot reload', template: 'react-standard', capabilities: ['node', 'pnpm'] },
   { id: 'nextjs', label: 'Next.js', description: 'Next.js app (App Router)', template: 'nextjs-standard', capabilities: ['node', 'pnpm'] },
+  { id: 'expo', label: 'Mobile app (Expo)', description: 'Android and iPhone app with Expo; try it on your phone with Expo Go', template: 'expo-standard', capabilities: ['node', 'pnpm'] },
   { id: 'node-express', label: 'Node / Express API', description: 'Express REST API', template: 'node-express-standard', capabilities: ['node'] },
   { id: 'fastapi', label: 'Python / FastAPI', description: 'FastAPI + uvicorn', template: 'fastapi-standard', capabilities: ['python3', 'python3-venv'] },
   { id: 'worker', label: 'Worker (no public endpoint)', description: 'Background worker', template: 'worker-standard', capabilities: [] },

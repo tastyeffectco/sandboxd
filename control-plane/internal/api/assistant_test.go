@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -318,6 +319,24 @@ func TestAssistantGuideNamesEveryTool(t *testing.T) {
 	for _, tool := range assistantTools {
 		if !strings.Contains(assistantGuide, tool.Name) {
 			t.Errorf("assistantGuide does not mention the %s tool", tool.Name)
+		}
+	}
+}
+
+// A phone app request becomes an Expo app the user can open in Expo Go.
+func TestAssistantBuildsMobileAppsWithExpo(t *testing.T) {
+	for _, want := range []string{"stack \"expo\"", "Expo Go", "Open on your phone"} {
+		if !strings.Contains(assistantGuide, want) {
+			t.Errorf("assistantGuide does not say %q", want)
+		}
+	}
+	for _, tool := range assistantTools {
+		if tool.Name != "create_app" {
+			continue
+		}
+		stack := tool.InputSchema["properties"].(map[string]any)["stack"].(map[string]any)
+		if !slices.Contains(stack["enum"].([]string), "expo") || !slices.Contains(stack["enum"].([]string), "desktop") {
+			t.Errorf("create_app stack enum %v: missing expo or desktop", stack["enum"])
 		}
 	}
 }

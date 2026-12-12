@@ -95,6 +95,26 @@ func (s Scheme) Preview(id string, port int) string {
 	return fmt.Sprintf("s-%s-%d%s", id, port, s.Suffix())
 }
 
+// PublicURL is the URL a browser (or a phone) opens for one sandbox port.
+// forcedScheme is PREVIEW_URL_SCHEME ("", "http" or "https"); without it the
+// scheme follows tls (PREVIEW_TLS). publicPort (SANDBOXD_PUBLIC_HTTP_PORT) is
+// appended unless it is the scheme's default; with a forced scheme, something
+// in front of sandboxd owns the public port, so it is never appended.
+func (s Scheme) PublicURL(id string, port int, forcedScheme string, tls bool, publicPort string) string {
+	scheme, defaultPort := "http", "80"
+	if forcedScheme == "https" || (forcedScheme == "" && tls) {
+		scheme, defaultPort = "https", "443"
+	}
+	if forcedScheme != "" {
+		defaultPort = publicPort
+	}
+	host := s.Preview(id, port)
+	if publicPort != "" && publicPort != defaultPort {
+		host += ":" + publicPort
+	}
+	return scheme + "://" + host
+}
+
 // Console returns the console hostname.
 func (s Scheme) Console() string {
 	return "console" + s.tagSuffix() + "." + s.Domain

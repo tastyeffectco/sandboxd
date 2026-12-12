@@ -102,6 +102,7 @@ func TestMatch(t *testing.T) {
 		{"slidev by config", []string{"@slidev/cli"}, "", "", "slidev"},
 		{"chainlit", nil, "", "chainlit", "chainlit"},
 		{"drizzle-sqlite", []string{"drizzle-orm", "better-sqlite3", "tsx"}, "", "", "drizzle-sqlite"},
+		{"expo", []string{"expo", "react-native", "react"}, "", "", "expo"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
