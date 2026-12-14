@@ -207,7 +207,9 @@ func (n *Nft) ReadDropCounters(ctx context.Context) ([]DropCounter, error) {
 }
 
 // reasonFromComment maps a rule comment to a Prometheus label value.
-// Keep this table in sync with host/nftables/sandboxd.nft.
+// Keep this table in sync with the comments on the host's nftables drop
+// rules (that ruleset is not part of this repository); egress_test.go pins the
+// expected comment strings.
 func reasonFromComment(c string) string {
 	switch c {
 	case "block cloud metadata":
