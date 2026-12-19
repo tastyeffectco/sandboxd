@@ -7,6 +7,7 @@ const {
   createWindowsEngine,
   decode,
   download,
+  isNewerRelease,
   ROOTFS,
   ENGINE_TAG,
   ENGINE_COMMIT,
@@ -220,11 +221,12 @@ test('an installed engine can restart while WSL retains its localhost listener',
   assert.equal(f.downloads.length, 0)
 })
 
-async function installedFixture(t, engineCommit, probe = async () => true) {
+async function installedFixture(t, engineCommit, probe = async () => true, engineVersion = async () => '') {
   const distro = 'sandboxd-desktop-0123456789abcdef'
   const f = await fixture(t, {
     probe,
     engineCommit,
+    engineVersion,
     execute: async (command, args, options) => {
       f.commands.push({ command, args, options })
       if (args.includes('--list')) return { code: 0, output: distro }
@@ -262,6 +264,28 @@ test('an app update brings its engine to the pinned release', async (t) => {
   // A flaky registry route is retried before rolling back.
   assert.match(bootstrap.options.input, /for attempt in 1 2 3; do\n\s+if bash install\.sh --pull/)
   assert.match(bootstrap.options.input, /rollback_upgrade\n\s+echo 'The engine update did not finish; your previous engine is running again.'/)
+})
+
+test('an engine upgraded from the app to a newer release is kept, not moved back', async (t) => {
+  const f = await installedFixture(t, async () => 'a1b2c3d4e5f6', async () => true, async () => 'v99.0.0')
+  assert.equal((await f.manager.start()).phase, 'ready')
+  assert(!f.commands.some((c) => c.args.includes('bash')), 'the app moved a newer engine back to its own release')
+})
+
+test('an older engine still updates to the pinned release', async (t) => {
+  let probes = 0
+  const f = await installedFixture(t, async () => 'a1b2c3d4e5f6', async () => ++probes !== 2, async () => '0.0.1')
+  assert.equal((await f.manager.start()).phase, 'ready')
+  assert(f.commands.some((c) => c.args.includes('bash')), 'the update did not run')
+})
+
+test('isNewerRelease compares releases only', () => {
+  assert.equal(isNewerRelease('v0.3.29', 'v0.3.28'), true)
+  assert.equal(isNewerRelease('0.4.0', 'v0.3.28'), true)
+  assert.equal(isNewerRelease('v0.3.28', 'v0.3.28'), false)
+  assert.equal(isNewerRelease('v0.3.27', 'v0.3.28'), false)
+  assert.equal(isNewerRelease('v0.3.29-2-gabc', 'v0.3.28'), false)
+  assert.equal(isNewerRelease('', 'v0.3.28'), false)
 })
 
 test('an engine the user runs themselves is never updated', async (t) => {

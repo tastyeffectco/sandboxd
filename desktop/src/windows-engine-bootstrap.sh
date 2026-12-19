@@ -135,7 +135,15 @@ else
   # database and settings first (stack stopped, so SQLite's write-ahead log is
   # complete), then install the new signed images. A failed or unhealthy
   # update goes back to the previous version.
-  if [ "$(git rev-parse HEAD)" != "$commit" ] &&
+  # Never move an engine backwards: one upgraded from the app ("Upgrade now")
+  # to a newer release than this app pins keeps running as it is.
+  current_tag="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
+  newer_installed=0
+  if [[ "$current_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ "$current_tag" != "$tag" ] &&
+    [ "$(printf '%s\n%s\n' "$tag" "$current_tag" | sort -V | tail -n 1)" = "$current_tag" ]; then
+    newer_installed=1
+  fi
+  if [ "$(git rev-parse HEAD)" != "$commit" ] && [ "$newer_installed" = 0 ] &&
     git fetch -q --depth 1 origin "refs/tags/$tag:refs/tags/$tag" >> /var/log/sandboxd-setup.log 2>&1 &&
     [ "$(git rev-parse "refs/tags/$tag^{commit}")" = "$commit" ]; then
     stage upgrade
