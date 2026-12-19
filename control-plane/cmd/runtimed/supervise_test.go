@@ -4,7 +4,9 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -69,5 +71,39 @@ func waitFor(t *testing.T, ok func() bool, what string) {
 			t.Fatalf("timed out waiting for %s", what)
 		}
 		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// App processes get EXPO_PACKAGER_PROXY_URL = the sandbox's public preview URL,
+// so Expo Go on a phone loads the app through the preview route.
+func TestAppProcessGetsExpoProxyURL(t *testing.T) {
+	t.Setenv("RUNTIMED_PREVIEW_URL", "https://s-ABC-3000.preview.example.test")
+	t.Setenv("EXPO_PACKAGER_PROXY_URL", "") // unset below; t.Setenv restores it
+	os.Unsetenv("EXPO_PACKAGER_PROXY_URL")
+	dir := t.TempDir()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	logPath := filepath.Join(dir, "web.log")
+	p := newProcess("web", "web", dir, `echo "proxy=$EXPO_PACKAGER_PROXY_URL"`, logPath, log)
+	p.runOnce()
+	out, _ := os.ReadFile(logPath)
+	if !strings.Contains(string(out), "proxy=https://s-ABC-3000.preview.example.test") {
+		t.Fatalf("web process env missing the proxy URL: %q", out)
+	}
+}
+
+func TestAppEnv(t *testing.T) {
+	base := []string{"PATH=/bin", "RUNTIMED_PREVIEW_URL=https://p.test"}
+	if got := appEnv(base); !slices.Contains(got, "EXPO_PACKAGER_PROXY_URL=https://p.test") {
+		t.Errorf("proxy URL not added: %v", got)
+	}
+	if len(base) != 2 {
+		t.Error("appEnv must not modify its input")
+	}
+	own := append(base, "EXPO_PACKAGER_PROXY_URL=https://mine.test")
+	if got := appEnv(own); slices.Contains(got, "EXPO_PACKAGER_PROXY_URL=https://p.test") {
+		t.Errorf("an explicit EXPO_PACKAGER_PROXY_URL must win: %v", got)
+	}
+	if got := appEnv([]string{"PATH=/bin"}); len(got) != 1 {
+		t.Errorf("no preview URL, nothing to add: %v", got)
 	}
 }

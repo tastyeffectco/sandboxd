@@ -4,7 +4,7 @@ import { AgentPicker, BuildIntent, choiceBlocked, defaultChoice } from './AgentP
 import { AIPicker } from './AIPicker'
 import { ClaudeSignIn } from './ClaudeSignIn'
 import { Btn } from './design/kit'
-import { Icon } from './design/Icon'
+import { Icon, type IconName } from './design/Icon'
 import { Bot } from './design/Bot'
 import { Avatar } from './design/Avatar'
 import { ProjectIcon } from './design/ProjectIcon'
@@ -17,6 +17,18 @@ import { attachmentPath, fileSize, MAX_FILE_BYTES, MAX_FILES, splitAttachments, 
 const notReadyYet = (e: unknown) =>
   (e as { status?: number }).status === 502 && /^runtimed:/.test((e as Error).message || '')
 const terminal = (status: string) => ['succeeded', 'failed', 'cancelled', 'error'].includes(status)
+
+type Suggestion = { text: string; kind?: string; icon?: IconName }
+
+// Home's ready-made asks: one of each thing sandboxd makes or runs.
+export const HOME_SUGGESTIONS: Suggestion[] = [
+  { kind: 'Web app', icon: 'monitor', text: 'Build me a recipe website with a shopping list' },
+  { kind: 'Phone app', icon: 'phone', text: 'Make me a notes app for my phone (iPhone and Android)' },
+  { kind: 'Computer app', icon: 'laptop', text: 'Make me a Pomodoro timer app for my computer' },
+  { kind: 'Free app', icon: 'grid', text: 'Install Excalidraw for me' },
+  { kind: 'Agent', icon: 'spark', text: 'Add a Hermes agent to plan my week' },
+  { kind: 'Agents', icon: 'history', text: 'What did my agents do today?' },
+]
 
 export function AgentChat({
   sb,
@@ -409,6 +421,7 @@ export function AgentChat({
           providers={providers}
           disabled={!!active}
           onConnect={goSettings}
+          onImported={loadOptions}
           more={
             <>
               <AgentPicker
@@ -458,21 +471,26 @@ export function AgentChat({
             )}
             <p>
               {assistant
-                ? 'Ask me for an app, an open-source project from GitHub, a new agent, or a task for one of your agents. I build it, run it and show it to you, on your machine.'
+                ? 'I make web apps, phone apps (iPhone and Android) and apps for your computer. I also install free open-source apps, add agents that work around the clock, and pass tasks to them. I build it, run it and show it to you, on your machine.'
                 : 'Describe what to build or change. Your agent can edit files, install packages and run your app.'}
             </p>
-            <div className="chat-suggestions">
+            <div className={assistant ? 'chat-suggestions chat-suggestions-kinds' : 'chat-suggestions'}>
               {(assistant
-                ? [
-                    'Build me a recipe app with a shopping list',
-                    'Install Excalidraw for me',
-                    'Add a Hermes agent to plan my week',
-                    'What did my agents do today?',
+                ? HOME_SUGGESTIONS
+                : [
+                    { text: 'Improve the layout and typography' },
+                    { text: 'Explain this project’s structure' },
+                    { text: 'Find and fix bugs in this app' },
                   ]
-                : ['Improve the layout and typography', 'Explain this project’s structure', 'Find and fix bugs in this app']
-              ).map((p) => (
-                <button key={p} onClick={() => setText(p)}>
-                  {p}
+              ).map((p: Suggestion) => (
+                <button key={p.text} onClick={() => setText(p.text)} data-testid={p.kind ? 'home-suggestion' : undefined}>
+                  {p.kind && p.icon && (
+                    <span className="suggestion-kind">
+                      <Icon name={p.icon} size={12} />
+                      {p.kind}
+                    </span>
+                  )}
+                  <span className="suggestion-text">{p.text}</span>
                   <Icon name="arrow" size={13} />
                 </button>
               ))}

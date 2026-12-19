@@ -511,23 +511,28 @@ func main() {
 	// new agent/model support. Lossless: everything durable is in the workspace
 	// bind mount, and the container rootfs is read-only by construction.
 	wakeHandler.Image = image
+	specEnv := sandboxspec.Env{
+		Image:             image,
+		Network:           network,
+		Userns:            userns,
+		Runtime:           sbxRuntime,
+		DNSResolvConf:     dnsResolvConf,
+		PreviewDomain:     domain,
+		PreviewHostStyle:  hosts.Style,
+		PreviewHostTag:    hosts.Tag,
+		PreviewEntrypoint: previewEntrypoint,
+		PreviewTLS:        previewTLS,
+		PreviewURLScheme:  previewURLScheme,
+		PublicHTTPPort:    publicHTTPPort,
+		AgentProxyURL:     agentProxyURL,
+		OpencodeModel:     envDefault("SANDBOXD_OPENCODE_MODEL", ""),
+		OpencodeZenPath:   envDefault("SANDBOXD_OPENCODE_ZEN_PATH", ""),
+	}
+	wakeHandler.PreviewURL = func(sb *store.Sandbox) string { return sandboxspec.PreviewURL(sb, specEnv) }
 	wakeHandler.Recreate = func(ctx context.Context, sb *store.Sandbox) error {
-		spec := sandboxspec.Build(sb, sandboxspec.Env{
-			Image:             image,
-			Network:           network,
-			Userns:            userns,
-			Runtime:           sbxRuntime,
-			DNSResolvConf:     dnsResolvConf,
-			PreviewDomain:     domain,
-			PreviewHostStyle:  hosts.Style,
-			PreviewHostTag:    hosts.Tag,
-			PreviewEntrypoint: previewEntrypoint,
-			PreviewTLS:        previewTLS,
-			AgentProxyURL:     agentProxyURL,
-			OpencodeModel:     envDefault("SANDBOXD_OPENCODE_MODEL", ""),
-			OpencodeZenPath:   envDefault("SANDBOXD_OPENCODE_ZEN_PATH", ""),
-			RuntimePreset:     runtimePresetForSandbox(ctx, st, sb),
-		})
+		e := specEnv
+		e.RuntimePreset = runtimePresetForSandbox(ctx, st, sb)
+		spec := sandboxspec.Build(sb, e)
 		// Remove any existing container first so the name is free; ignore a
 		// not-found (the common case) and let Run surface a real failure.
 		if err := dockerClient.Remove(ctx, spec.Name); err != nil && err != docker.ErrNotFound {

@@ -1138,6 +1138,122 @@ hr {
   outline: 1px solid var(--border-2);
   box-shadow: var(--shadow-3), 0 0 0 1px rgb(var(--tint) / 0.06) inset;
 }
+/* Mobile (Expo) app: a phone-shaped screen, not taller than a real phone. */
+.preview-expo > iframe {
+  max-height: 844px;
+}
+/* "Try it on your phone": two numbered steps, iPhone and Android side by side. */
+.studio-dialog:has(.expo-guide) {
+  width: 600px;
+}
+.expo-guide {
+  display: grid;
+  gap: 14px;
+}
+.studio-dialog .expo-lead {
+  margin: -8px 0 0;
+  font-size: 14.5px;
+  color: var(--fg);
+}
+.expo-step {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--panel-2);
+}
+.expo-num {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--bg);
+  font: 650 14px var(--display);
+}
+.expo-step-body h3 {
+  margin: 4px 0 4px;
+  font: 620 16px var(--display);
+  letter-spacing: -0.2px;
+}
+.studio-dialog .expo-step-body p {
+  margin: 0 0 12px;
+}
+.expo-stores {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.expo-store {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 10px 12px;
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  color: var(--fg);
+  text-decoration: none;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.expo-store:hover {
+  border-color: rgb(var(--accent-rgb) / 0.6);
+  transform: translateY(-1px);
+}
+.expo-store-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 620;
+  font-size: 14.5px;
+}
+.expo-store small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.expo-open {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.expo-open ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.studio-dialog .expo-manual {
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.expo-manual code {
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+@media (max-width: 560px) {
+  .expo-open {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+.expo-qr {
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border-2);
+  box-shadow: var(--shadow-2);
+}
 .preview-placeholder {
   text-align: center;
   max-width: 360px;
@@ -4033,4 +4149,79 @@ select.agent-model {
 .ai-disclosure {
   font-size: 11px;
   color: var(--muted-2);
+}
+.expo-copy {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--link, var(--accent));
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+/* Sidebar: a name with what it is underneath (Mobile app, Web app, Agent). */
+.sidebar-label {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+.sidebar-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--faint);
+  white-space: nowrap;
+}
+.sidebar-project.active .sidebar-kind {
+  color: var(--muted);
+}
+/* Home's ready-made asks show what each one makes (Web app, Phone app…). */
+.chat-suggestions-kinds {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 720px) {
+  .chat-suggestions-kinds {
+    grid-template-columns: 1fr;
+  }
+}
+.chat-suggestions-kinds > button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  row-gap: 3px;
+}
+.chat-suggestions-kinds .suggestion-kind {
+  grid-column: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: var(--accent);
+}
+.chat-suggestions-kinds .suggestion-text {
+  grid-column: 1;
+}
+.chat-suggestions-kinds > button > svg:last-child {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+/* AI menu: a subscription signed in on this computer, one click to import. */
+.ai-import .ai-import-action {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: var(--accent);
+  background: rgb(var(--accent-rgb) / 0.1);
 }

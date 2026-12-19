@@ -20,9 +20,10 @@ task").
 > for NiceGUI/Chainlit socket.io, Sanic native WS, Streamlit, Jupyter kernels,
 > Gradio SSE).
 
-> **Presets & the process API.** Five runtime presets ship — `react-vite`,
-> `nextjs`, `fastapi`, `node-express`, `worker` — each booting to a preview and
-> surviving agent tasks + fork/restore. `GET /v1/sandboxes/{id}` includes
+> **Presets & the process API.** Six runtime presets ship — `react-vite`,
+> `nextjs`, `expo` (a mobile app: web preview + Expo Go on a phone through the
+> same preview URL), `fastapi`, `node-express`, `worker` — each booting to a
+> preview (except `worker`) and surviving agent tasks + fork/restore. `GET /v1/sandboxes/{id}` includes
 > `processes[]`; `GET /v1/sandboxes/{id}/processes/{name}/logs` tails a process's
 > log; `GET /v1/presets` lists the presets and `runtime_preset` is accepted on
 > app/sandbox create. Manifest view/validate: `GET /v1/apps/{id}/runtime/manifest`

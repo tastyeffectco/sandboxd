@@ -46,7 +46,7 @@ A compatible image **must**:
    without a writable rootfs assumption. **No `--privileged`, no Docker socket, no
    extra capabilities.**
 7. **Must provide the toolchains the presets you use require** — e.g. `node` +
-   `pnpm` for `react-vite` / `nextjs` / `node-express`, and `python3` + `venv` for
+   `pnpm` for `react-vite` / `nextjs` / `expo` / `node-express`, and `python3` + `venv` for
    `fastapi`. (Presets install their dependencies at runtime, but the interpreter/
    package manager must already be present.)
 8. **Toolchains must be on the login PATH.** runtimed runs app/web/worker commands

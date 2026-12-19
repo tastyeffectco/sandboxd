@@ -77,6 +77,12 @@ type Handler struct {
 	// from a different one is stale (see Recreate).
 	Image string
 
+	// PreviewURL returns the public preview URL a sandbox's container should
+	// carry (sandboxspec.PreviewURL). A container created with another one is
+	// recreated, so the app (Expo Go's manifest) never points at an old URL.
+	// nil-safe.
+	PreviewURL func(sb *store.Sandbox) string
+
 	hostRE *regexp.Regexp
 
 	mu       sync.Mutex
@@ -339,6 +345,11 @@ func (h *Handler) serve(r *http.Request, w http.ResponseWriter, id, port string,
 			stale = true
 			log.Info("wake: preview routers target an old PREVIEW_DOMAIN — recreating",
 				"current_domain", h.Hosts.Domain)
+		case h.PreviewURL != nil && sandboxspec.PreviewURLStale(cur.Config.Env, h.PreviewURL(sb)):
+			// PREVIEW_URL_SCHEME, the public port or the web port changed: the
+			// app was told an old preview URL (EXPO_PACKAGER_PROXY_URL).
+			stale = true
+			log.Info("wake: container carries an old preview URL — recreating")
 		}
 		if stale {
 			if err := h.Recreate(ctx, sb); err != nil {

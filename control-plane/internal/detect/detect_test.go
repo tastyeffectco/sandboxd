@@ -39,6 +39,7 @@ func TestDetectFrameworks(t *testing.T) {
 		{"react-vite", mapFiles{"package.json": pkg(`"vite":"5","react":"18","react-dom":"18"`)}, "react-vite", "react-vite", true},
 		{"node-express", mapFiles{"package.json": pkg(`"express":"4"`), "server.js": "x"}, "node-express", "node-express", true},
 		{"fastapi", mapFiles{"requirements.txt": "fastapi==0.110\nuvicorn"}, "fastapi", "fastapi", true},
+		{"expo", mapFiles{"package.json": pkg(`"expo":"~58.1.0","react-native":"0.88.1","react":"19.3.0"`)}, "expo", "expo", true},
 		{"worker", mapFiles{"worker.sh": "while true; do :; done"}, "worker", "worker", true},
 		// astro is DETECT-ONLY: suggested, but not runnable and not a default.
 		{"astro detect-only", mapFiles{"package.json": pkg(`"astro":"4"`), "astro.config.mjs": "x"}, "astro", "", false},

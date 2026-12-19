@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -144,6 +145,7 @@ func (p *process) runOnce() {
 	p.mu.Unlock()
 	cmd := exec.Command("bash", "-lc", command)
 	cmd.Dir = p.appDir
+	cmd.Env = appEnv(os.Environ())
 	// Own process group so the whole `bash → … ` tree can be signalled as a unit.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if f, err := os.Create(p.logPath); err == nil {
@@ -169,6 +171,29 @@ func (p *process) runOnce() {
 	p.running = false
 	p.mu.Unlock()
 	p.log.Info("process exited")
+}
+
+// appEnv is the environment of the app's own processes (web and workers):
+// runtimed's, plus EXPO_PACKAGER_PROXY_URL set to the sandbox's public preview
+// URL (RUNTIMED_PREVIEW_URL, from the control plane). Expo's dev server then
+// puts that URL in the manifest it gives Expo Go, so a phone loads the app
+// through the preview route instead of an internal address. Set for every app,
+// not only the expo preset, so imported Expo projects work too; nothing else
+// reads it. A value already in the environment wins.
+func appEnv(base []string) []string {
+	var preview string
+	for _, kv := range base {
+		if strings.HasPrefix(kv, "EXPO_PACKAGER_PROXY_URL=") {
+			return base
+		}
+		if v, ok := strings.CutPrefix(kv, "RUNTIMED_PREVIEW_URL="); ok {
+			preview = v
+		}
+	}
+	if preview == "" {
+		return base
+	}
+	return append(append([]string(nil), base...), "EXPO_PACKAGER_PROXY_URL="+preview)
 }
 
 // stop terminates the child's process group: SIGTERM, then SIGKILL if it has

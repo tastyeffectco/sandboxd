@@ -2,8 +2,17 @@ import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import type { Agent, ModelProvider } from './api'
 import type { AgentChoice } from './AgentPicker'
-import { aiOptions, describeChoice, type AIOption } from './aiOptions'
+import { aiOptions, describeChoice, FREE_AI, type AIOption } from './aiOptions'
 import { Icon } from './design/Icon'
+
+// Coding tools whose sign-in the desktop app can bring over from this
+// computer (Claude can't be: Anthropic doesn't allow other apps to reuse a
+// Claude login, so Claude Code signs in inside sandboxd instead).
+export const IMPORTABLE: { id: string; label: string; choice: AgentChoice }[] = [
+  { id: 'codex', label: 'ChatGPT (Codex)', choice: { agent: 'codex', provider: '', model: '' } },
+  { id: 'opencode', label: 'OpenCode account', choice: FREE_AI },
+  { id: 'pi', label: 'Pi account', choice: { agent: 'pi', provider: '', model: '' } },
+]
 
 const GROUPS: { id: AIOption['group']; title: string }[] = [
   { id: 'free', title: 'Free' },
@@ -21,6 +30,7 @@ export function AIPicker({
   providers,
   disabled,
   onConnect,
+  onImported,
   more,
 }: {
   value: AgentChoice
@@ -30,6 +40,8 @@ export function AIPicker({
   disabled?: boolean
   // Settings → AI, to connect OpenRouter, CometAPI or a subscription.
   onConnect?: () => void
+  // A sign-in was imported from this computer: reload the list of AIs.
+  onImported?: () => void
   // The detailed pickers, for people who want them.
   more?: React.ReactNode
 }) {
@@ -37,6 +49,38 @@ export function AIPicker({
   const [showMore, setShowMore] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const options = aiOptions(agents, providers)
+  // Desktop app: subscriptions already signed in on this computer, ready to import.
+  const [found, setFound] = useState<typeof IMPORTABLE>([])
+  const [importing, setImporting] = useState('')
+  const [importError, setImportError] = useState('')
+  useEffect(() => {
+    const desktop = window.sandboxdDesktop
+    if (!open || !desktop?.agentLogin || !desktop.importAgentLogin) return
+    let live = true
+    const missing = IMPORTABLE.filter((i) => !agents.some((a) => a.id === i.id && a.status === 'connected'))
+    Promise.all(missing.map((i) => desktop.agentLogin!(i.id).then((r) => (r?.available ? i : null), () => null))).then(
+      (list) => live && setFound(list.filter((i): i is (typeof IMPORTABLE)[number] => !!i)),
+    )
+    return () => {
+      live = false
+    }
+  }, [open, agents])
+  const importLogin = async (item: (typeof IMPORTABLE)[number]) => {
+    setImporting(item.id)
+    setImportError('')
+    try {
+      const result = await window.sandboxdDesktop?.importAgentLogin?.(item.id)
+      if (result?.imported) {
+        onChange(item.choice)
+        onImported?.()
+        setOpen(false)
+      }
+    } catch (e) {
+      setImportError((e as Error).message || 'Could not import that sign-in.')
+    } finally {
+      setImporting('')
+    }
+  }
   const current = describeChoice(value, options)
   useEffect(() => {
     if (!open) return
@@ -103,6 +147,32 @@ export function AIPicker({
               </div>
             )
           })}
+          {found.length > 0 && (
+            <div className="ai-group" data-testid="ai-found">
+              <p>Found on this computer</p>
+              {found.map((i) => (
+                <button
+                  key={i.id}
+                  type="button"
+                  className="ai-option ai-import"
+                  disabled={!!importing}
+                  onClick={() => void importLogin(i)}
+                  data-testid={`ai-import-${i.id}`}
+                >
+                  <span>
+                    <strong>{i.label}</strong>
+                    <small>Already signed in on this computer. Use it here too</small>
+                  </span>
+                  <span className="ai-import-action">{importing === i.id ? 'Importing…' : 'Import'}</span>
+                </button>
+              ))}
+              {importError && (
+                <small role="alert" className="inline-error">
+                  {importError}
+                </small>
+              )}
+            </div>
+          )}
           <div className="ai-menu-footer">
             {onConnect && (
               <button

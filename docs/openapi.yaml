@@ -2188,7 +2188,7 @@ components:
     Preset:
       type: object
       properties:
-        id: { type: string, description: "e.g. react-vite, nextjs, node-express, fastapi, worker." }
+        id: { type: string, description: "e.g. react-vite, nextjs, expo, node-express, fastapi, worker." }
         label: { type: string }
         description: { type: string }
         template: { type: string }
