@@ -16,6 +16,8 @@ func TestOpencodeRunMiniMaxModelSelection(t *testing.T) {
 	for _, tc := range []struct {
 		name, taskModel, savedModel, wantModel, upstream string
 	}{
+		{"M4 task", "opencode/MiniMax-M4", "MiniMax-M3.1-Flash", "MiniMax-M4", "minimax"},
+		{"M4 saved default", "", "MiniMax-M4", "MiniMax-M4", "minimax"},
 		{"flash task", "opencode/MiniMax-M3.1-Flash", "MiniMax-M3", "MiniMax-M3.1-Flash", "minimax"},
 		{"flash saved default", "", "MiniMax-M3.1-Flash", "MiniMax-M3.1-Flash", "minimax"},
 		{"saved M3", "", "MiniMax-M3", "MiniMax-M3", "minimax"},
