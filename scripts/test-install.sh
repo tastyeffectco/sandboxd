@@ -50,7 +50,8 @@ case "$(uname -s)" in
 esac
 # "Upgrade now" in the console needs the checkout path in the running stack,
 # though .env.example ships it empty and install.sh loads .env first.
-[ "$(cat "$COMPOSE_ENV_LOG")" = "$TMP/repo" ] || { echo "compose saw SANDBOXD_SRC_DIR='$(cat "$COMPOSE_ENV_LOG")'"; exit 1; }
+# (Compare resolved paths: macOS's $TMPDIR ends in "/", so "$TMP/repo" holds "//".)
+[ "$(cat "$COMPOSE_ENV_LOG")" = "$(cd "$TMP/repo" && pwd)" ] || { echo "compose saw SANDBOXD_SRC_DIR='$(cat "$COMPOSE_ENV_LOG")'"; exit 1; }
 [ "$(grep -c '^SANDBOXD_SRC_DIR=' "$TMP/repo/.env")" = 1 ]
 run_case 1 --no-desktop
 [ ! -e "$DESKTOP_LOG" ]
