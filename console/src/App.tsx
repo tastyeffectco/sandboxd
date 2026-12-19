@@ -939,7 +939,8 @@ function SidebarLabel({ name, kind, icon }: { name: string; kind: string; icon: 
   return (
     <span className="sidebar-label">
       <span className="sidebar-name">{name}</span>
-      <small className="sidebar-kind" data-testid="sidebar-kind">
+      {/* aria-hidden: the button keeps the plain name (the title says it too). */}
+      <small className="sidebar-kind" data-testid="sidebar-kind" aria-hidden="true">
         <Icon name={icon} size={10} />
         {kind}
       </small>
