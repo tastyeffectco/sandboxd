@@ -6,7 +6,134 @@ All notable changes to sandboxd are documented here. The format is based on
 patch** — each lands the meaningful changes merged since the last one — and a
 **minor bump marks a milestone** release).
 
+## [0.3.28] — 2026-11-22
+
+* chore(desktop): install engine v0.3.27 by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/207
+* fix(console): New project always opens the build box by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/208
+* feat(console): one front door, the sandboxd agent by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/209
+* fix(console): what a real Windows test found, in plain words by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/212
+* feat(console): attach files on Home and in every app chat by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/215
+* chore(daily): test My apps' empty state and search by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/216
+* feat(settings): one default AI for new chats (agents.default_ai) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/217
+* feat(console): choose the AI in plain words, from one place by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/218
+* release: choose the AI in plain words (Settings → AI, AI button, default AI) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/219
+
+
+**Full Changelog**: https://github.com/tastyeffectco/sandboxd/compare/v0.3.27...v0.3.28
+
+## [0.3.27] — 2026-11-21
+
+* fix(desktop): pin the Windows engine to v0.3.26 (desktop 0.3.26) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/151
+* fix(desktop): engine updates go through (desktop 0.3.27) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/152
+* chore(daily): docs/desktop.md describes engine updates by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/154
+* chore(daily): fix two sandbox.yaml doc errors by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/156
+* chore(daily): plain-language Windows setup errors in the desktop by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/161
+* chore(daily): say "sandboxd" instead of "control plane" in model settings by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/163
+* chore(daily): plain-language runtime detection messages in the console by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/164
+* chore: pause Dependabot version-update PRs by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/165
+* chore(daily): desktop doc no longer says Dependabot covers Electron by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/166
+* chore(daily): test the unsaved-edits warning in the console by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/167
+* chore(daily): README no longer suggests App Store recipes by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/169
+* chore(daily): test when the agent picker blocks a build by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/170
+* chore(daily): test how the console's API client handles errors by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/171
+* chore(daily): plain-language engine address errors in the desktop by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/172
+* chore(daily): test which message each engine address mistake shows by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/174
+* chore(daily): docs name the current Settings sections by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/175
+* fix(agents): long tasks, reasoning models, and a real ready state by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/176
+* fix(console): short app names from the prompt by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/177
+* fix(console): plain next step when a build hits the time limit by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/178
+* feat(agents): own window per agent, one Telegram-style conversation kept by the engine by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/180
+* fix(desktop): restart the local engine when it stops while the app is open by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/181
+* chore(daily): test the Secrets & variables panel by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/183
+* chore(daily): test that the static demo stays read-only by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/185
+* feat(agents): agents' own apps, file attachments, OpenMausBot, model switching by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/182
+* fix(restore): a file that can't be chowned no longer fails restoring a version by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/188
+* feat: reliable agents, one-click free apps, and the core fixes they needed by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/184
+* docs: the sandboxd agent, one assistant for all apps and agents (draft for approval) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/186
+* feat: the sandboxd agent, one assistant for all apps and agents by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/187
+* docs: README and ARCHITECTURE for Free apps, agents, Ask sandboxd and the desktop by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/190
+* feat(codex): Codex can use OpenAI-compatible model connections (OpenRouter...) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/191
+* release: agents, Free apps and the sandboxd agent by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/189
+* chore(daily): docs say model connections work with Codex too by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/192
+* chore(daily): agent-auth doc mentions Codex on model connections by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/193
+* chore(daily): test that the assistant's guide names every tool by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/195
+* chore(daily): test that every preset ships its template and serves port 3000 by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/197
+* Add several agents of the same kind by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/199
+* feat: new look for the desktop app and console — the Boxbot crew (Product Hunt launch) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/198
+* Desktop: open the console in your browser by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/200
+* sandboxd as Home, chats stay at their end, real logos by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/201
+* chore(daily): fix runtimed socket path in runtime package comments by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/203
+* Rename & icon, app tiles, brand icon; sandboxd waits for its workspace by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/202
+* fix(desktop,console): first run without dead ends or jargon by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/205
+* fix(console): one box to start a project by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/206
+
+
+**Full Changelog**: https://github.com/tastyeffectco/sandboxd/compare/v0.3.26...v0.3.27
+
 ## [Unreleased]
+
+### Fixed
+
+- **Desktop engine updates now go through.** Updating from 0.3.25 always
+  rolled back: the engine's settings still named the previous release's
+  images, so the installer refused to pull the new ones. The update now clears
+  them first, and retries up to three times when the connection to the image
+  registry drops, before going back to the previous engine.
+
+## [0.3.26] — 2026-10-31
+
+### Added
+
+- **OpenClaw joins Hermes on the Agents page.** Add it with your model
+  connection, chat with it in sandboxd, and ask it to build or change apps
+  through the same tools (no deleting, at most 10 new apps a day). It runs from
+  its official image under the same protections as Hermes and uses up to 3 GB
+  of memory; the Agents page shows each agent's download and memory before you
+  add it.
+
+### Fixed
+
+- **Updating the desktop app now updates its engine.** The app installs its
+  engine once; until now an app update kept the old engine, so new features
+  (like Agents) did not work. On the next launch after an update, the app
+  backs up the engine's database and settings, installs the new signed engine
+  release and goes back to the previous one if the update does not finish or
+  start. Offline, the current engine starts and the update waits for the next
+  launch.
+- Agents get all of sandboxd's app tools with strict tool clients: a tool with
+  no required inputs no longer sends an invalid schema (OpenClaw rejected it).
+
+## [0.3.25] — 2026-10-31
+
+### Added
+
+- **Agents, starting with Hermes.** Add Nous Research's Hermes assistant from
+  the new Agents page, chat with it there or on Telegram, and ask it to build
+  apps: it creates and changes apps on your sandboxd (at most 10 new apps a
+  day, no deleting, every action in the app's activity log). Hermes runs in its
+  own container from its official image, pinned, as a non-root user with no
+  Linux capabilities and a read-only root; it reaches its model through your
+  model connection and sandboxd's tools through its own secret, never seeing a
+  real key. It needs an OpenAI-compatible model connection. See
+  [agents](docs/operator-agents.md).
+
+## [0.3.24] — 2026-10-30
+
+### Added
+
+- **The stack follows the idea.** With "Choose stack" on Automatic, the home
+  screen picks Next.js, Express, FastAPI or a background worker when the idea
+  mentions them (React / Vite otherwise) and says why under the prompt. Ideas
+  that name a framework without a ready-made stack (Vue, Svelte, Astro, Flask,
+  Django…) or a language the workspace does not have (PHP, Ruby, Java, .NET,
+  Go, Rust, native mobile) get a plain warning before anything is built.
+- **The preview follows a change of framework.** When a task edits
+  `sandbox.yaml`, runtimed applies it right away (new start command, health and
+  build check) instead of at the next workspace start, and the chat says what
+  happened. Changes that would break the preview — an invalid or removed file,
+  another port, switching between a web app and a background worker — are
+  undone and the app keeps running. A Restore applies the restored settings too.
+  The agent is told how to change frameworks safely.
 
 ### Changed
 
@@ -14,6 +141,27 @@ patch** — each lands the meaningful changes merged since the last one — and 
   App library of ready-made apps, the starter templates, Import from Git and
   Blank project from the home screen; the engine API still supports Git import
   and empty apps.
+
+### Fixed
+
+- **Desktop setup no longer runs Windows out of memory.** On a busy 16 GB
+  laptop, unpacking the engine images filled the engine's file cache until
+  Windows ran out of memory and stopped the engine mid-download. Setup now keeps
+  that cache small, starts the download over if a previous one was cut off
+  (which left empty files and no app preview), and a stopped setup says in
+  plain words to check the connection, close some apps and click Retry setup.
+- **Restore after a change of framework or dependencies brings the app back.**
+  Installed packages are not part of a restore point, so restoring a React app
+  after a switch to Astro left Astro's packages and the preview stayed down.
+  Restore now reinstalls dependencies when the files that define them changed.
+- **A used-up free model no longer leaves the agent stuck.** OpenCode only logged
+  its free usage limit and waited until the task timed out. The task now ends
+  right away with: "The free AI model has reached its usage limit for now. Try
+  again later, or connect your own account in Settings to keep building."
+- **An agent can no longer take over its own workspace.** A coding agent that ran
+  `runtimed --help` started a second supervisor, which failed the running task
+  and cut the workspace off. runtimed now refuses arguments and runs only once.
+- A background worker restarted after a task is no longer reported as down.
 
 ## [0.3.23] — 2026-10-28
 

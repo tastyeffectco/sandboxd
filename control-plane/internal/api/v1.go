@@ -130,31 +130,16 @@ func (s *Server) previewScheme() (scheme, defaultPort string) {
 }
 
 func (s *Server) previewURL(id string, webPort int) string {
-	// Reflect the scheme the browser must use: plain HTTP by default (so a
-	// local deploy returns a reachable http:// URL the console can iframe),
-	// https when we terminate TLS OR when something in front of us does.
-	scheme, defaultPort := s.previewScheme()
-	// An explicit PREVIEW_URL_SCHEME means something in front of us owns the
-	// public port (a TLS terminator on 443, a tunnel gateway): our own host
-	// port is not what the browser dials, so it must not appear in the URL.
-	if s.PreviewURLScheme != "" {
-		defaultPort = s.PublicHTTPPort
-	}
 	if webPort <= 0 {
 		webPort = 3000 // backward-compatible default
 	}
 	// The preview hostname's port is the sandbox's RESOLVED web port (manifest /
 	// preset / 3000) — the same port the Traefik router serves — so a non-3000
-	// app (e.g. Astro on 4321) gets a reachable URL.
-	host := s.hosts().Preview(id, webPort)
-	// Append the host-facing port unless it's the scheme default. On a
-	// shared host published on e.g. :18080, the bare URL would hit whatever
-	// owns :80 (a front proxy), so the port must be in the URL the browser,
-	// console iframe, and open-in-tab link all use.
-	if p := s.PublicHTTPPort; p != "" && p != defaultPort {
-		host += ":" + p
-	}
-	return scheme + "://" + host
+	// app (e.g. Astro on 4321) gets a reachable URL. The scheme reflects what
+	// the browser must use (plain HTTP by default, https when we or something in
+	// front of us terminate TLS) and the host-facing port is appended unless it
+	// is the scheme default (a shared host published on e.g. :18080).
+	return s.hosts().PublicURL(id, webPort, s.PreviewURLScheme, s.PreviewTLS, s.PublicHTTPPort)
 }
 
 // v1SandboxFromRow reshapes a stored sandbox to the v1 object, folding

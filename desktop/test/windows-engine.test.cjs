@@ -7,6 +7,7 @@ const {
   createWindowsEngine,
   decode,
   download,
+  isNewerRelease,
   ROOTFS,
   ENGINE_TAG,
   ENGINE_COMMIT,
@@ -66,7 +67,12 @@ test('new setup pins downloads, imports an isolated distro, streams stages and v
   assert.match(bootstrap.options.input, /sha256sum -c/)
   // The engine must come back after a Windows restart: WSL boot commands run without PATH.
   assert.match(bootstrap.options.input, /START'\n#!\/bin\/sh\n(#.*\n)*export PATH=\/usr\/local\/sbin:/)
-  assert(f.events.some((e) => e.message === 'Downloading your engine and coding tools…'))
+  // An interrupted download is started over, and a damaged base image fails setup.
+  assert.match(bootstrap.options.input, /images-started \]; then\n(.*\n){1,2}\s+docker system prune -af/)
+  assert.match(bootstrap.options.input, /test -s \/usr\/bin\/node/)
+  // Unpacking images must not fill the VM's file cache, which Windows cannot reclaim.
+  assert.match(bootstrap.options.input, /echo 1 > \/proc\/sys\/vm\/drop_caches; done \) 9>&- >\/dev\/null 2>&1 &/)
+  assert(f.events.some((e) => e.message === 'Downloading your AI crew and their tools…'))
   assert.deepEqual(
     f.shortcuts,
     [imported.args[1], imported.args[1]],
@@ -141,7 +147,11 @@ test('a failed bootstrap retries the same distro and ignores unrecognized progre
       return { code: 0, output: '' }
     },
   })
-  assert.equal((await f.manager.start()).phase, 'error')
+  const failed = await f.manager.start()
+  assert.equal(failed.phase, 'error')
+  // Plain language: what to do next, no Linux paths.
+  assert.match(failed.message, /close some apps you are not using, then click Retry setup/)
+  assert.doesNotMatch(failed.message, /\/var\/log|WSL/)
   assert.equal((await f.manager.start()).phase, 'ready')
   assert.equal(f.downloads.length, 1)
   assert.doesNotMatch(JSON.stringify(f.events), /sk_secret|arbitrary injected/)
@@ -209,4 +219,91 @@ test('an installed engine can restart while WSL retains its localhost listener',
   assert.equal((await f.manager.start()).phase, 'ready')
   assert.equal(bootstrapped, true)
   assert.equal(f.downloads.length, 0)
+})
+
+async function installedFixture(t, engineCommit, probe = async () => true, engineVersion = async () => '') {
+  const distro = 'sandboxd-desktop-0123456789abcdef'
+  const f = await fixture(t, {
+    probe,
+    engineCommit,
+    engineVersion,
+    execute: async (command, args, options) => {
+      f.commands.push({ command, args, options })
+      if (args.includes('--list')) return { code: 0, output: distro }
+      return { code: 0, output: '' }
+    },
+  })
+  await fs.mkdir(path.join(f.directory, 'local-engine'))
+  await fs.writeFile(path.join(f.directory, 'local-engine/engine.json'), JSON.stringify({ distro, installed: true }))
+  return f
+}
+
+test('a current engine starts without running setup', async (t) => {
+  const f = await installedFixture(t, async () => ENGINE_COMMIT.slice(0, 12))
+  assert.equal((await f.manager.start()).phase, 'ready')
+  assert(!f.commands.some((c) => c.args.includes('bash')), 'setup ran for a current engine')
+})
+
+test('an app update brings its engine to the pinned release', async (t) => {
+  let probes = 0
+  const f = await installedFixture(t, async () => 'a1b2c3d4e5f6', async () => ++probes !== 2)
+  const result = await f.manager.start()
+  assert.equal(result.phase, 'ready')
+  const bootstrap = f.commands.find((c) => c.args.includes('bash'))
+  assert(bootstrap, 'the update did not run')
+  assert.deepEqual(bootstrap.args.slice(-2), [ENGINE_TAG, ENGINE_COMMIT])
+  assert(f.events.some((e) => e.message === 'Updating sandboxd to the new version…'))
+  // Backup, verified release before anything stops, and a way back.
+  assert.match(bootstrap.options.input, /git fetch -q --depth 1 origin "refs\/tags\/\$tag:refs\/tags\/\$tag"[^\n]*&&\n\s+\[ "\$\(git rev-parse "refs\/tags\/\$tag\^\{commit\}"\)" = "\$commit" \]; then\n\s+stage upgrade/)
+  assert.match(bootstrap.options.input, /cp -a "\$data_dir\/state" "\$backup\/"/)
+  // The previous release's pinned image names would make install.sh refuse to pull.
+  assert.match(
+    bootstrap.options.input,
+    /git checkout -q --detach "\$tag"\n(\s*#.*\n)*\s*sed -i '\/\^SANDBOXD_\\\(IMAGE\\\|CONTROL_PLANE_IMAGE\\\|CONSOLE_IMAGE\\\)=\/d' \.env\n/,
+  )
+  // A flaky registry route is retried before rolling back.
+  assert.match(bootstrap.options.input, /for attempt in 1 2 3; do\n\s+if bash install\.sh --pull/)
+  assert.match(bootstrap.options.input, /rollback_upgrade\n\s+echo 'The engine update did not finish; your previous engine is running again.'/)
+})
+
+test('an engine upgraded from the app to a newer release is kept, not moved back', async (t) => {
+  const f = await installedFixture(t, async () => 'a1b2c3d4e5f6', async () => true, async () => 'v99.0.0')
+  assert.equal((await f.manager.start()).phase, 'ready')
+  assert(!f.commands.some((c) => c.args.includes('bash')), 'the app moved a newer engine back to its own release')
+})
+
+test('an older engine still updates to the pinned release', async (t) => {
+  let probes = 0
+  const f = await installedFixture(t, async () => 'a1b2c3d4e5f6', async () => ++probes !== 2, async () => '0.0.1')
+  assert.equal((await f.manager.start()).phase, 'ready')
+  assert(f.commands.some((c) => c.args.includes('bash')), 'the update did not run')
+})
+
+test('isNewerRelease compares releases only', () => {
+  assert.equal(isNewerRelease('v0.3.29', 'v0.3.28'), true)
+  assert.equal(isNewerRelease('0.4.0', 'v0.3.28'), true)
+  assert.equal(isNewerRelease('v0.3.28', 'v0.3.28'), false)
+  assert.equal(isNewerRelease('v0.3.27', 'v0.3.28'), false)
+  assert.equal(isNewerRelease('v0.3.29-2-gabc', 'v0.3.28'), false)
+  assert.equal(isNewerRelease('', 'v0.3.28'), false)
+})
+
+test('an engine the user runs themselves is never updated', async (t) => {
+  const f = await fixture(t, { probe: async () => true, engineCommit: async () => 'a1b2c3d4e5f6' })
+  assert.equal((await f.manager.start()).phase, 'ready')
+  assert(!f.commands.some((c) => c.args.includes('bash')))
+})
+
+test('an engine found running is held, so Windows does not stop it later', async (t) => {
+  const f = await installedFixture(t, async () => ENGINE_COMMIT.slice(0, 12))
+  assert.equal((await f.manager.start()).phase, 'ready')
+  assert.equal(f.keepalives.length, 1)
+  assert(f.keepalives[0][1].includes('sandboxd-desktop-0123456789abcdef'))
+  assert(f.keepalives[0][1].includes('flock'))
+})
+
+test('an engine the user runs themselves is not held by the app', async (t) => {
+  const f = await fixture(t, { probe: async () => true })
+  await f.manager.start()
+  assert.equal(f.keepalives.length, 0)
 })

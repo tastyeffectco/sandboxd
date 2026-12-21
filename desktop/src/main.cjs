@@ -4,6 +4,8 @@ const fs = require('node:fs/promises')
 const { createGateway } = require('./gateway.cjs')
 const { createAgentLogins } = require('./agent-login.cjs')
 const agentLogins = createAgentLogins()
+const { createOpenRouterSignIn } = require('./openrouter.cjs')
+const openRouter = createOpenRouterSignIn({ open: (url) => shell.openExternal(url) })
 const { normalizeEngineURL, externalURL } = require('./connection.cjs')
 const { createWindowsEngine, ENGINE_URL } = require('./windows-engine.cjs')
 const { signInManagedEngine } = require('./local-auth.cjs')
@@ -16,6 +18,20 @@ let config = { connections: [], selected: '', sessions: {} }
 let writes = Promise.resolve()
 let connecting = false
 let localEngine
+let lastHeal = 0
+// The local engine can stop while the app is open (Windows sleep, WSL
+// updates, a lost keepalive). Start it again instead of leaving the user
+// with an error; setup only probes when the engine is in fact running.
+function healEngine() {
+  if (!localEngine || config.selected !== ENGINE_URL) return ''
+  const state = localEngine.state()
+  if (!state.installed) return ''
+  if (!state.busy && Date.now() - lastHeal > 30000) {
+    lastHeal = Date.now()
+    void probeEngine(ENGINE_URL, false).catch(() => localEngine.start())
+  }
+  return 'Your engine stopped. Starting it again, this takes about a minute…'
+}
 const memorySessions = new Map()
 const configPath = () => path.join(app.getPath('userData'), 'connections.json')
 const canRemember = () =>
@@ -100,6 +116,19 @@ async function signInManaged(url) {
   } catch {
     return sessionFor(url)
   }
+}
+// The key a browser on this computer keeps after "Open in Browser", saved so
+// its bookmark keeps working after the app restarts.
+async function browserKey() {
+  const file = path.join(app.getPath('userData'), 'browser-key')
+  const saved = (await fs.readFile(file, 'utf8').catch(() => '')).trim()
+  if (/^[0-9a-f]{64}$/.test(saved)) return saved
+  const key = require('node:crypto').randomBytes(32).toString('hex')
+  await fs.writeFile(file, key, { mode: 0o600 }).catch(() => {})
+  return key
+}
+function openInBrowser() {
+  if (gateway) void shell.openExternal(gateway.browserLink()).catch(() => {})
 }
 async function openExternal(value) {
   const url = externalURL(value)
@@ -250,22 +279,50 @@ async function start() {
     })
     await localEngine.load().catch(() => {})
   }
+  const portFile = path.join(app.getPath('userData'), 'gateway-port')
+  const savedPort = Number(await fs.readFile(portFile, 'utf8').catch(() => '')) || 0
   gateway = await createGateway({
+    port: savedPort >= 1024 && savedPort < 65536 ? savedPort : 0,
     uiRoot: path.join(__dirname, '../ui'),
+    browserRoot: path.join(__dirname, '../ui-web'),
+    browserKey: await browserKey(),
     engine: config.selected,
     session: sessionFor(config.selected),
     onSession: rememberSession,
+    onUnreachable: healEngine,
   })
-  desktopSession = session.fromPartition(`sandboxd-${process.pid}`)
+  await fs.writeFile(portFile, new URL(gateway.origin).port).catch(() => {})
+  // Kept across launches: agents' own apps save their setup and sign-in in
+  // the browser. sandboxd's own login never lives here (the gateway holds it).
+  desktopSession = session.fromPartition('persist:sandboxd')
   desktopSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
   desktopSession.setPermissionCheckHandler(() => false)
   // Cookies are shared across ports. Use a main-process-only header so a
   // local preview cannot receive the gateway capability by sharing its host.
   desktopSession.webRequest.onBeforeSendHeaders((details, callback) => {
     const target = new URL(details.url)
-    const isGateway =
-      target.host === new URL(gateway.origin).host && ['http:', 'ws:'].includes(target.protocol)
+    const gatewayHost = new URL(gateway.origin).host
+    const isGateway = target.host === gatewayHost && ['http:', 'ws:'].includes(target.protocol)
     const ownFrame = details.webContentsId === window?.webContents.id
+    // An agent's own app (ui-<id>.localhost on the gateway's port): opened by
+    // the workspace in a frame, then loading its own files and connections.
+    const isAgentApp =
+      /^ui-[0-9a-z]{6,40}\.localhost$/.test(target.hostname) &&
+      target.port === gatewayHost.split(':')[1] &&
+      ['http:', 'ws:'].includes(target.protocol)
+    if (isAgentApp) {
+      const appOrigin = `http://${target.host}`
+      const allowed =
+        ownFrame &&
+        (details.initiatorOrigin === gateway.origin ||
+          details.initiatorOrigin === appOrigin ||
+          details.initiatorOrigin === appOrigin.replace('http:', 'ws:'))
+      if (!allowed) return callback({ cancel: true })
+      const headers = { ...details.requestHeaders }
+      for (const key of Object.keys(headers))
+        if (key.toLowerCase() === 'x-sandboxd-desktop') delete headers[key]
+      return callback({ requestHeaders: { ...headers, ...gateway.authorization } })
+    }
     const ownOrigin = details.initiatorOrigin === gateway.origin
     const navigation = details.resourceType === 'mainFrame' && !details.initiatorOrigin
     const download = !details.initiatorOrigin && /^\/v1\/sandboxes\/[^/]+\/export$/.test(target.pathname)
@@ -280,6 +337,16 @@ async function start() {
   ipcMain.handle('desktop:state', (event) => {
     trusted(event)
     return publicState()
+  })
+  // The console's theme: match the window background and the Windows title
+  // bar buttons, so a dark app has no light corner and the reverse.
+  ipcMain.handle('desktop:theme', (event, theme) => {
+    trusted(event)
+    if (theme !== 'light' && theme !== 'dark') throw new Error('Unknown theme.')
+    const light = theme === 'light'
+    window?.setBackgroundColor(light ? '#f6f5f1' : '#0a0a11')
+    if (process.platform !== 'darwin')
+      window?.setTitleBarOverlay?.(light ? { color: '#f6f5f1', symbolColor: '#33332e' } : { color: '#0a0a11', symbolColor: '#d9d7e8' })
   })
   ipcMain.handle('desktop:install-engine', (event, ...args) => {
     trusted(event)
@@ -385,6 +452,18 @@ async function start() {
     await gateway.importAgentLogin(agent, await agentLogins.credential(agent), engine)
     return { imported: true }
   })
+  // The key goes back to the console, which saves it as a model connection.
+  ipcMain.handle('desktop:openrouter-sign-in', async (event) => {
+    trusted(event)
+    const result = await openRouter.signIn()
+    if (window?.isMinimized()) window.restore()
+    window?.focus()
+    return result
+  })
+  ipcMain.handle('desktop:open-in-browser', (event) => {
+    trusted(event)
+    openInBrowser()
+  })
   ipcMain.handle('desktop:external', async (event, url) => {
     trusted(event)
     await openExternal(url)
@@ -396,9 +475,9 @@ async function start() {
         label: 'File',
         submenu: [
           {
-            label: 'New Project',
+            label: 'Ask sandboxd',
             accelerator: 'CmdOrCtrl+N',
-            click: () => window?.webContents.send('desktop:navigate', 'apps'),
+            click: () => window?.webContents.send('desktop:navigate', 'assistant'),
           },
           {
             label: 'Engine Connections…',
@@ -417,6 +496,11 @@ async function start() {
             label: 'Quick Search',
             accelerator: 'CmdOrCtrl+K',
             click: () => window?.webContents.send('desktop:search'),
+          },
+          {
+            label: 'Open in Browser',
+            accelerator: 'CmdOrCtrl+Shift+B',
+            click: openInBrowser,
           },
           { type: 'separator' },
           { role: 'resetZoom' },

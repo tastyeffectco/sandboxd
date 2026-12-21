@@ -1,11 +1,15 @@
 import { AccountModelSelect } from './AccountModelSelect'
-import { useCallback, useEffect, useState, ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useState, ReactNode } from 'react'
 import { api, Settings as TSettings, Agent, GitCredential, ApiKey } from './api'
-import { c, font, mono, Card, H, Btn, Pill, Input } from './design/kit'
+import { c, alpha, font, mono, Card, H, Btn, Pill, Input } from './design/kit'
+import { Bot } from './design/Bot'
+import { Avatar } from './design/Avatar'
 import { Icon } from './design/Icon'
 import { Dialog } from './design/Dialog'
 import { AgentConnection, ConnectMode } from './AgentConnection'
 import { ModelProviders } from './ModelProviders'
+import { SettingsAI } from './SettingsAI'
+import { ThemePref, themePref, setThemePref, onThemeChange } from './theme'
 import { ApiKeyRow, ApiKeyAccessSelect, KeyAccess, accessScopes } from './ApiKeys'
 
 // --- source badges: every value on this page is one of these ----------------
@@ -25,7 +29,7 @@ function Src({ env, kind }: { env?: string; kind?: SrcKind }) {
   }
   if (kind === 'editable')
     return (
-      <span style={{ ...base, color: c.good, background: `${c.good}14`, border: `1px solid ${c.good}40` }}>
+      <span style={{ ...base, color: c.good, background: alpha(c.good, 10), border: `1px solid ${alpha(c.good, 30)}` }}>
         editable
       </span>
     )
@@ -76,14 +80,16 @@ function Field({
 }
 
 const SECTIONS = [
+  { id: 'ai', title: 'AI', note: 'Which AI builds for you', icon: 'spark' },
+  { id: 'appearance', title: 'Appearance', note: 'Light, dark, or like this computer', icon: 'monitor' },
   { id: 'models', title: 'Model connections', note: 'Local models and remote endpoints', icon: 'box' },
   { id: 'agents', title: 'Coding agents', note: 'Accounts, subscriptions and defaults', icon: 'spark' },
   { id: 'git', title: 'Git credentials', note: 'Connect private repositories', icon: 'git' },
   { id: 'access', title: 'Security & API keys', note: 'Manage access to your instance', icon: 'lock' },
   {
     id: 'lifecycle',
-    title: 'Workspace lifecycle',
-    note: 'Balance availability and resources',
+    title: 'Sleep & wake',
+    note: 'When apps go to sleep to save energy',
     icon: 'history',
   },
   { id: 'instance', title: 'Instance', note: 'Networking, runtime and system context', icon: 'settings' },
@@ -98,7 +104,7 @@ export function SettingsView({
   toast: (m: string) => void
 }) {
   const [section, setSection] = useState<string>(
-    SECTIONS.some((s) => s.id === initialSection) ? initialSection! : 'models',
+    SECTIONS.some((s) => s.id === initialSection) ? initialSection! : 'ai',
   )
   useEffect(() => {
     if (SECTIONS.some((s) => s.id === initialSection)) setSection(initialSection!)
@@ -172,16 +178,28 @@ export function SettingsView({
   const selected = SECTIONS.find((p) => p.id === section)!
   return (
     <div className="settings-page">
-      <header className="page-heading">
-        <div className="eyebrow">YOUR WORKSPACE, YOUR WAY</div>
-        <h1>Settings</h1>
-        <p>Connect your tools. Choose your models. Stay in control.</p>
+      <header className="page-hero">
+        <div className="page-hero-text">
+          <span className="eyebrow">Your workspace, your way</span>
+          <h1>Settings</h1>
+          <p>Connect your tools. Choose your models. Stay in control.</p>
+        </div>
+        <div className="page-hero-crew" aria-hidden="true">
+          <Bot who="opencode" size={58} still />
+          <Bot who="sandboxd" size={78} />
+          <Bot who="codex" size={58} still />
+        </div>
       </header>
       <div className="settings-layout">
         <nav className="settings-nav" aria-label="Settings sections">
           {SECTIONS.map((p) => (
+            <Fragment key={p.id}>
+            {p.id === 'models' && (
+              <p className="settings-nav-caption" aria-hidden="true">
+                Advanced
+              </p>
+            )}
             <button
-              key={p.id}
               className={section === p.id ? 'active' : ''}
               aria-current={section === p.id ? 'page' : undefined}
               onClick={() => {
@@ -199,6 +217,7 @@ export function SettingsView({
                 <small>{p.note}</small>
               </span>
             </button>
+            </Fragment>
           ))}
         </nav>
         <div className="settings-content">
@@ -211,6 +230,17 @@ export function SettingsView({
               {error}
             </p>
           )}
+          {section === 'ai' && (
+            <SettingsAI
+              onError={onError}
+              toast={toast}
+              goSection={(id) => {
+                setSection(id)
+                history.replaceState(null, '', `#/settings/${id}`)
+              }}
+            />
+          )}
+          {section === 'appearance' && <AppearancePicker />}
           {section === 'models' && <ModelProviders onError={onError} toast={toast} />}
           {section === 'agents' && (
             <>
@@ -218,7 +248,9 @@ export function SettingsView({
                 {agents.map((a) => (
                   <article className="agent-account" data-testid={`agent-${a.id}`} key={a.id}>
                     <div className="agent-account-header">
-                      <span className="account-mark">{a.label.slice(0, 1)}</span>
+                      <span className="account-mark">
+                        <Avatar who={a.id} size={40} still />
+                      </span>
                       <div>
                         <h3>{a.label}</h3>
                         <p>
@@ -873,6 +905,39 @@ export function SettingsView({
           </div>
         </Dialog>
       )}
+    </div>
+  )
+}
+
+// Appearance: three choices, applied at once and remembered on this computer.
+function AppearancePicker() {
+  const [pref, setPref] = useState<ThemePref>(themePref())
+  // The sidebar's sun/moon button changes it too.
+  useEffect(() => onThemeChange(() => setPref(themePref())), [])
+  const options: { id: ThemePref; title: string; note: string }[] = [
+    { id: 'system', title: 'Like this computer', note: 'Light by day, dark at night if your computer does' },
+    { id: 'light', title: 'Light', note: 'Clean and bright, easy to read' },
+    { id: 'dark', title: 'Dark', note: 'Easy on the eyes at night' },
+  ]
+  return (
+    <div className="appearance-picker" role="radiogroup" aria-label="Appearance">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          role="radio"
+          aria-checked={pref === o.id}
+          className={`appearance-option ${pref === o.id ? 'active' : ''}`}
+          data-testid={`theme-${o.id}`}
+          onClick={() => {
+            setThemePref(o.id)
+            setPref(o.id)
+          }}
+        >
+          <span className={`appearance-swatch swatch-${o.id}`} aria-hidden="true" />
+          <strong>{o.title}</strong>
+          <small>{o.note}</small>
+        </button>
+      ))}
     </div>
   )
 }

@@ -1,16 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, setOnUnauthorized, App as TApp, Settings, UpgradeState } from './api'
+import { onThemeChange, resolvedTheme, toggleTheme } from './theme'
+import { api, setOnUnauthorized, App as TApp, AgentInstance, Settings, UpgradeState } from './api'
 import { previewReach, type PreviewReach } from './publicurl'
 import { c, font, mono, Card, Input } from './design/kit'
 import { AppView } from './AppView'
 import { AppBrain, brainExcerpt, buildBrainGraph } from './brain'
+import { AgentsView } from './AgentsView'
+import { DiscoverView } from './DiscoverView'
+import { AssistantView, ASSISTANT_TAG } from './AssistantView'
+import { TrendingStrip } from './TrendingStrip'
+import { AgentRoom } from './AgentRoom'
+import { syncAgentTimeZone } from './timeZone'
 import { BrainGraph } from './BrainGraph'
 import { SettingsView } from './SettingsView'
-import { BuilderHome, BuilderDraft } from './BuilderHome'
+import { MyApps } from './MyApps'
 import { BuildIntent } from './AgentPicker'
 import { Dialog } from './design/Dialog'
 import { IS_DEMO } from './demo'
 import { Icon, IconName } from './design/Icon'
+import { Bot, agentHue, moodFor } from './design/Bot'
+import { Avatar } from './design/Avatar'
+import { ProjectIcon } from './design/ProjectIcon'
+import { EditLook } from './EditLook'
+import { catalogIdOf } from './catalog'
+import { appKind } from './appKind'
 import { confirmLeaveWorkspace } from './unsavedChanges'
 import { VersionPill } from './VersionPill'
 import { Login, CreatePassword } from './AuthGate'
@@ -24,13 +37,28 @@ function readRoute(): Route {
       return { name: 'apps' }
     }
   }
+  if (parts[0] === 'agent' && parts[1]) {
+    try {
+      return { name: 'agent', id: decodeURIComponent(parts[1]) }
+    } catch {
+      return { name: 'agents' }
+    }
+  }
   if (parts[0] === 'settings') return { name: 'settings', section: parts[1] }
-  return { name: ['brain', 'settings'].includes(parts[0]) ? parts[0] : 'apps' } as Route
+  if (parts[0] === 'discover' && parts[1]) return { name: 'discover', category: decodeURIComponent(parts[1]) }
+  // Home is the sandboxd agent: the one place to ask for apps, agents and tasks.
+  return {
+    name: ['brain', 'discover', 'agents', 'settings', 'apps'].includes(parts[0]) ? parts[0] : 'assistant',
+  } as Route
 }
 
 type Route =
   | { name: 'apps' }
   | { name: 'brain' }
+  | { name: 'discover'; category?: string }
+  | { name: 'assistant' }
+  | { name: 'agents' }
+  | { name: 'agent'; id: string }
   | { name: 'settings'; section?: string }
   | { name: 'app'; id: string; tab?: string; task?: string }
 
@@ -61,10 +89,10 @@ export default function App({
     routeRef.current = next
     setRouteState(next)
   }, [])
-  const [builderDraft, setBuilderDraft] = useState<BuilderDraft>()
   const [chatDrafts, setChatDrafts] = useState<Record<string, BuildIntent>>({})
-  const [pendingBuilds, setPendingBuilds] = useState<Record<string, BuildIntent>>({})
   const [mobileNav, setMobileNav] = useState(false)
+  // Rename & icon, from the sidebar.
+  const [editing, setEditing] = useState<{ app?: TApp; agent?: AgentInstance } | null>(null)
   useEffect(() => {
     const listener = () => setRoute(readRoute())
     window.addEventListener('hashchange', listener)
@@ -74,7 +102,9 @@ export default function App({
     const hash =
       route.name === 'app'
         ? `#/app/${encodeURIComponent(route.id)}${route.tab ? '/' + route.tab : ''}`
-        : `#/${route.name}${route.name === 'settings' && route.section ? '/' + route.section : ''}`
+        : route.name === 'agent'
+          ? `#/agent/${encodeURIComponent(route.id)}`
+          : `#/${route.name}${route.name === 'settings' && route.section ? '/' + route.section : ''}${route.name === 'discover' && route.category ? '/' + encodeURIComponent(route.category) : ''}`
     if (location.hash !== hash) location.hash = hash
     setMobileNav(false)
   }, [route])
@@ -111,7 +141,17 @@ export default function App({
     () =>
       api
         .listApps()
-        .then(setApps)
+        .then((list) => setApps(list.filter((a) => !(a.tags || []).includes(ASSISTANT_TAG))))
+        .catch(() => {}),
+    [],
+  )
+  // Agents the person added: each has its own window, listed in the sidebar.
+  const [agents, setAgents] = useState<AgentInstance[] | null>(null)
+  const loadAgents = useCallback(
+    () =>
+      api
+        .listAgentInstances()
+        .then(setAgents)
         .catch(() => {}),
     [],
   )
@@ -130,14 +170,45 @@ export default function App({
     refreshAuth()
     setOnUnauthorized(() => {
       setAuth((a) => (a ? { ...a, authenticated: false } : a))
-      setBuilderDraft(undefined)
       setChatDrafts({})
-      setPendingBuilds({})
     })
   }, [refreshAuth])
   useEffect(() => {
-    if (auth && (auth.authenticated || auth.enabled === false)) loadApps()
+    if (auth && (auth.authenticated || auth.enabled === false)) {
+      loadApps()
+      loadAgents()
+      void syncAgentTimeZone().catch(() => {})
+    }
+  }, [auth, loadApps, loadAgents])
+  // A new or restarted agent takes about a minute; refresh until it's ready.
+  const agentStarting = agents?.some((a) => a.status === 'starting')
+  useEffect(() => {
+    if (!agentStarting) return
+    const t = setInterval(loadAgents, 3000)
+    return () => clearInterval(t)
+  }, [agentStarting, loadAgents])
+  // Apps change elsewhere too (another device, an agent building one): keep
+  // the list current, and catch up when the window is back in front.
+  useEffect(() => {
+    if (!auth || !(auth.authenticated || auth.enabled === false)) return
+    const t = setInterval(loadApps, 30000)
+    window.addEventListener('focus', loadApps)
+    return () => {
+      clearInterval(t)
+      window.removeEventListener('focus', loadApps)
+    }
   }, [auth, loadApps])
+  // Agents also stop or start on their own (engine restart, low memory, a crash):
+  // keep the list honest, and catch up as soon as the window is back in front.
+  useEffect(() => {
+    if (!agents?.length) return
+    const t = setInterval(loadAgents, 15000)
+    window.addEventListener('focus', loadAgents)
+    return () => {
+      clearInterval(t)
+      window.removeEventListener('focus', loadAgents)
+    }
+  }, [agents?.length, loadAgents])
   // 'failed' falls back to the password form (e.g. the user changed it).
   const [hostSignIn, setHostSignIn] = useState<'idle' | 'trying' | 'failed'>('idle')
   useEffect(() => {
@@ -219,9 +290,7 @@ export default function App({
   }, [refreshAuth, loadApps])
   const logout = useCallback(() => {
     if (!confirmLeaveWorkspace()) return
-    setBuilderDraft(undefined)
     setChatDrafts({})
-    setPendingBuilds({})
     api.logout().finally(() => setAuth((a) => (a ? { ...a, authenticated: false } : a)))
   }, [])
 
@@ -238,8 +307,22 @@ export default function App({
 
   const goApp = (id: string, tab?: string) => setRoute({ name: 'app', id, tab })
 
+  // Home, with the cursor in sandboxd's box (it may still be getting ready).
+  const askSandboxd = () => {
+    setRoute({ name: 'assistant' })
+    setMobileNav(false)
+    let tries = 0
+    const focus = () => {
+      const box = document.getElementById('chat-prompt') as HTMLTextAreaElement | null
+      if (box) return box.focus()
+      if (++tries < 40) setTimeout(focus, 100)
+    }
+    setTimeout(focus, 0)
+  }
   const nav = [
-    { key: 'apps', label: 'Build & projects', icon: 'grid' },
+    { key: 'assistant', label: 'Home', icon: 'spark' },
+    { key: 'apps', label: 'My apps', icon: 'grid' },
+    { key: 'discover', label: 'Free apps', icon: 'spark' },
     { key: 'brain', label: 'Project memory', icon: 'book' },
     { key: 'settings', label: 'Settings', icon: 'settings' },
   ]
@@ -294,7 +377,9 @@ export default function App({
         <button className="icon-button" aria-label="Open navigation" onClick={() => setMobileNav(true)}>
           <Icon name="menu" />
         </button>
-        <strong>sandboxd</strong>
+        <strong>
+          <Bot who="sandboxd" size={24} still /> sandboxd
+        </strong>
         <button
           className="icon-button"
           aria-label="Search projects and commands"
@@ -312,28 +397,16 @@ export default function App({
           />
         )}
         <aside className={`studio-sidebar ${mobileNav ? 'is-open' : ''}`}>
-          <button className="studio-brand" onClick={() => setRoute({ name: 'apps' })}>
-            <span>
-              <Icon name="box" size={23} />
-            </span>
+          <button className="studio-brand" onClick={() => setRoute({ name: 'assistant' })}>
+            <Bot who="sandboxd" size={40} />
             <strong>
-              sandboxd<small>BUILD SOMETHING YOURS</small>
+              sandboxd<small>Your AI crew, on your machine</small>
             </strong>
-          </button>
-          <button
-            className="sidebar-new"
-            onClick={() => {
-              setRoute({ name: 'apps' })
-              setTimeout(() => document.getElementById('build-prompt')?.focus(), 0)
-            }}
-          >
-            <Icon name="plus" size={18} />
-            <span>New project</span>
           </button>
           <button className="sidebar-search" onClick={() => setPaletteOpen(true)}>
             <Icon name="search" size={16} />
             <span>Quick search</span>
-            <kbd>⌘ K</kbd>
+            <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd>
           </button>
           <nav aria-label="Main navigation">
             {nav.map((n) => (
@@ -345,27 +418,89 @@ export default function App({
                 className={route.name === n.key ? 'sidebar-link active' : 'sidebar-link'}
                 onClick={() => setRoute({ name: n.key } as Route)}
               >
-                <Icon name={n.icon as IconName} />
+                {n.key === 'assistant' ? <Bot who="sandboxd" size={20} still /> : <Icon name={n.icon as IconName} />}
                 <span>{n.label}</span>
               </button>
             ))}
           </nav>
+          <div className="sidebar-projects" data-testid="sidebar-agents">
+            <div className="sidebar-caption">AGENTS</div>
+            {(agents || []).map((a) => (
+              <div className="sidebar-row" key={a.id}>
+                <button
+                  title={a.name}
+                  data-testid={`sidebar-agent-${a.id}`}
+                  className={
+                    route.name === 'agent' && route.id === a.id
+                      ? 'sidebar-project sidebar-agent active'
+                      : 'sidebar-project sidebar-agent'
+                  }
+                  onClick={() => setRoute({ name: 'agent', id: a.id })}
+                  onContextMenu={(e) => {
+                    e.preventDefault()
+                    setEditing({ agent: a })
+                  }}
+                >
+                  <Avatar
+                    who={a.package}
+                    hue={agentHue(agents || [], a)}
+                    mood={moodFor(a.status)}
+                    size={26}
+                    still={a.status !== 'running'}
+                  />
+                  <SidebarLabel name={a.name} kind="Agent" icon="spark" />
+                  <i className={`agent-dot ${a.status}`} aria-label={a.status} />
+                </button>
+                <button
+                  className="sidebar-edit"
+                  aria-label={`Rename or change the icon of ${a.name}`}
+                  title="Rename & icon"
+                  onClick={() => setEditing({ agent: a })}
+                  data-testid={`edit-agent-${a.id}`}
+                >
+                  <Icon name="edit" size={13} />
+                </button>
+              </div>
+            ))}
+            <button
+              className={route.name === 'agents' ? 'sidebar-project active' : 'sidebar-project'}
+              onClick={() => setRoute({ name: 'agents' })}
+              data-testid="sidebar-add-agent"
+            >
+              <span className="project-initial" aria-hidden="true">
+                <Icon name="plus" size={12} />
+              </span>
+              <span>Add an agent</span>
+            </button>
+          </div>
           <div className="sidebar-projects">
-            <div className="sidebar-caption">RECENT PROJECTS</div>
+            <div className="sidebar-caption">RECENT APPS</div>
             {apps.slice(0, 7).map((a) => (
-              <button
-                key={a.id}
-                title={a.name}
-                className={
-                  route.name === 'app' && route.id === a.id ? 'sidebar-project active' : 'sidebar-project'
-                }
-                onClick={() => goApp(a.id)}
-              >
-                <span className="project-initial" aria-hidden="true">
-                  {a.name.slice(0, 1).toUpperCase()}
-                </span>
-                <span>{a.name}</span>
-              </button>
+              <div className="sidebar-row" key={a.id}>
+                <button
+                  title={a.name}
+                  className={
+                    route.name === 'app' && route.id === a.id ? 'sidebar-project active' : 'sidebar-project'
+                  }
+                  onClick={() => goApp(a.id)}
+                  onContextMenu={(e) => {
+                    e.preventDefault()
+                    setEditing({ app: a })
+                  }}
+                >
+                  <ProjectIcon name={a.name} tags={a.tags} logo={catalogIdOf(a.tags)} size={22} still />
+                  <SidebarLabel name={a.name} kind={appKind(a).label} icon={appKind(a).icon} />
+                </button>
+                <button
+                  className="sidebar-edit"
+                  aria-label={`Rename or change the icon of ${a.name}`}
+                  title="Rename & icon"
+                  onClick={() => setEditing({ app: a })}
+                  data-testid={`edit-app-${a.id}`}
+                >
+                  <Icon name="edit" size={13} />
+                </button>
+              </div>
             ))}
             {!apps.length && <p>Your next idea starts here.</p>}
           </div>
@@ -384,6 +519,7 @@ export default function App({
               <Icon name="code" size={16} />
               <span>Community & feedback</span>
             </a>
+            <ThemeButton />
             {auth.enabled && !signIn && (
               <button onClick={logout} data-testid="nav-logout">
                 <Icon name="logout" size={16} />
@@ -409,23 +545,100 @@ export default function App({
         {/* MAIN */}
         <main
           id="main-content"
-          className={route.name === 'app' ? 'studio-main workspace-main' : 'studio-main'}
+          className={
+            // Workspaces and chats fill the window and scroll inside (the conversation, not the page).
+            route.name === 'app' || route.name === 'agent' || route.name === 'assistant'
+              ? 'studio-main workspace-main'
+              : 'studio-main'
+          }
         >
           {route.name === 'apps' && (
-            <BuilderHome
-              draft={builderDraft}
-              saveDraft={setBuilderDraft}
+            <MyApps
               apps={apps}
-              reload={loadApps}
+              onAsk={askSandboxd}
               onOpen={(id) => goApp(id)}
-              goSettings={() => setRoute({ name: 'settings' })}
-              onCreated={(id, intent) => {
-                if (intent) setPendingBuilds((p) => ({ ...p, [id]: intent }))
+              featured={
+                <TrendingStrip
+                  apps={apps}
+                  onSeeAll={() => setRoute({ name: 'discover', category: 'Trending' })}
+                  onError={onError}
+                  onOpen={(id) => goApp(id)}
+                  onInstalled={(id) => {
+                    loadApps()
+                    goApp(id)
+                  }}
+                />
+              }
+            />
+          )}
+          {route.name === 'discover' && (
+            <DiscoverView
+              key={route.category || 'All'}
+              initialCategory={route.category}
+              apps={apps}
+              agents={agents || []}
+              openAgent={(id) => setRoute({ name: 'agent', id })}
+              onError={onError}
+              onOpen={(id) => goApp(id)}
+              goAgents={() => setRoute({ name: 'agents' })}
+              onInstalled={(id) => {
+                loadApps()
                 goApp(id)
               }}
             />
           )}
+          {route.name === 'assistant' && (
+            <AssistantView
+              onError={onError}
+              toast={toast}
+              goApps={() => setRoute({ name: 'apps' })}
+              goSettings={() => setRoute({ name: 'settings' })}
+              apps={apps}
+              onOpenApp={(id, tab) => goApp(id, tab)}
+              reloadApps={loadApps}
+            />
+          )}
           {route.name === 'brain' && <BrainOverview apps={apps} onOpen={(id) => goApp(id, 'brain')} />}
+          {route.name === 'agents' && (
+            <AgentsView
+              onError={onError}
+              agents={agents || []}
+              goModels={() => setRoute({ name: 'settings', section: 'ai' })}
+              onOpen={(id) => {
+                loadAgents()
+                setRoute({ name: 'agent', id })
+              }}
+            />
+          )}
+          {route.name === 'agent' &&
+            (() => {
+              const agent = agents?.find((a) => a.id === route.id)
+              if (!agent)
+                return (
+                  agents && (
+                    <div className="content-page">
+                      <p>This agent was removed.</p>
+                      <button className="text-button" onClick={() => setRoute({ name: 'agents' })}>
+                        Add an agent
+                      </button>
+                    </div>
+                  )
+                )
+              return (
+                <AgentRoom
+                  key={agent.id}
+                  agent={agent}
+                  hue={agentHue(agents || [], agent)}
+                  onChanged={loadAgents}
+                  onRemoved={() => {
+                    loadAgents()
+                    setRoute({ name: 'agents' })
+                  }}
+                  onError={onError}
+                  reloadApps={loadApps}
+                />
+              )
+            })()}
           {route.name === 'settings' && (
             <SettingsView initialSection={route.section} onError={onError} toast={toast} />
           )}
@@ -433,16 +646,9 @@ export default function App({
             <AppView
               key={route.id}
               appId={route.id}
-              initialBuild={pendingBuilds[route.id]}
+              reloadApps={loadApps}
               chatDraft={chatDrafts[route.id]}
               saveChatDraft={(draft) => setChatDrafts((p) => ({ ...p, [route.id]: draft }))}
-              consumeBuild={() =>
-                setPendingBuilds((p) => {
-                  const next = { ...p }
-                  delete next[route.id]
-                  return next
-                })
-              }
               initialTab={route.tab}
               onError={onError}
               toast={toast}
@@ -458,6 +664,28 @@ export default function App({
         </main>
       </div>
 
+      {editing?.app && (
+        <EditLook
+          app={editing.app}
+          onClose={() => setEditing(null)}
+          onError={onError}
+          onSaved={() => {
+            loadApps()
+            toast('Saved')
+          }}
+        />
+      )}
+      {editing?.agent && (
+        <EditLook
+          agent={editing.agent}
+          onClose={() => setEditing(null)}
+          onError={onError}
+          onSaved={() => {
+            loadAgents()
+            toast('Saved')
+          }}
+        />
+      )}
       {paletteOpen && (
         <Palette
           apps={apps}
@@ -471,33 +699,10 @@ export default function App({
 
       {/* TOASTS */}
       {toasts.length > 0 && (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: 80,
-            right: 20,
-            zIndex: 99,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-          }}
-        >
+        <div className="toast-stack">
           {toasts.map((t) => (
-            <div
-              role="status"
-              key={t.id}
-              style={{
-                background: c.ink,
-                color: '#fff',
-                borderRadius: 8,
-                padding: '10px 16px',
-                fontSize: 12.5,
-                boxShadow: '0 8px 24px rgba(0,0,0,.18)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-              }}
-            >
+            <div role="status" key={t.id} className="toast">
+              <Bot who="sandboxd" mood="happy" size={26} still />
               {t.msg}
             </div>
           ))}
@@ -536,14 +741,19 @@ function BrainOverview({ apps, onOpen }: { apps: TApp[]; onOpen: (id: string) =>
 
   return (
     <div className="content-page">
-      <h1 style={{ fontFamily: font.display, fontSize: 24, fontWeight: 700, margin: '0 0 6px' }}>
-        Project memory
-      </h1>
-      <p style={{ color: c.muted, margin: '0 0 24px', maxWidth: 600 }}>
-        Every project's memory in one place — state, decisions, gotchas. Each app's{' '}
-        <span style={{ ...mono, fontSize: 12 }}>BRAIN.md</span> is read by the agent before every task and
-        updated as it learns.
-      </p>
+      <header className="page-hero">
+        <div className="page-hero-text">
+          <span className="eyebrow">What your crew remembers</span>
+          <h1>Project memory</h1>
+          <p>
+            Every project's memory in one place: its state, decisions and lessons. Each app's{' '}
+            <code>BRAIN.md</code> is read by its agent before every task and updated as it learns.
+          </p>
+        </div>
+        <div className="page-hero-crew" aria-hidden="true">
+          <Bot who="sandboxd" mood="thinking" size={84} />
+        </div>
+      </header>
 
       {apps.length === 0 && (
         <p style={{ color: c.muted2 }}>Your project notes and decisions will appear here as you build.</p>
@@ -558,10 +768,10 @@ function BrainOverview({ apps, onOpen }: { apps: TApp[]; onOpen: (id: string) =>
         if (g.edges.length === 0 && g.nodes.every((n) => n.empty)) return null
         return (
           <>
-            <Card style={{ padding: '8px 10px', marginBottom: 22 }}>
+            <Card className="brain-graph-card" style={{ padding: '8px 10px', marginBottom: 22 }}>
               <BrainGraph nodes={g.nodes} edges={g.edges} onOpen={onOpen} />
               <div
-                style={{ ...mono, fontSize: 10.5, color: c.muted2, textAlign: 'center', paddingBottom: 6 }}
+                style={{ fontSize: 12, color: c.muted2, textAlign: 'center', paddingBottom: 8 }}
               >
                 Link projects &amp; concepts from any brain with [[name]] — dashed nodes have no note yet ·
                 err-* concepts flag repeat mistakes.
@@ -613,78 +823,38 @@ function BrainOverview({ apps, onOpen }: { apps: TApp[]; onOpen: (id: string) =>
         )
       })()}
 
-      <div
-        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))', gap: 14 }}
-        data-testid="brain-list"
-      >
+      <div className="brain-list" data-testid="brain-list">
         {withBrain.map((a) => {
           const b = brains[a.id] as AppBrain
           const md = b.hub || ''
           const spokeCount = Object.keys(b.spokes).length
           const excerpt = brainExcerpt(md)
           return (
-            <Card key={a.id} style={{ padding: 16, cursor: 'pointer' }}>
-              <div className="dc-hoverborder" onClick={() => onOpen(a.id)} data-testid="brain-card">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                  <span
-                    style={{
-                      ...mono,
-                      fontWeight: 500,
-                      fontSize: 14,
-                      flex: 1,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {a.name}
-                  </span>
-                  <span style={{ ...mono, fontSize: 10, color: c.muted2 }}>
-                    {md.split('\n').length} lines
-                    {spokeCount > 0 ? ` · ${spokeCount} note${spokeCount > 1 ? 's' : ''}` : ''}
-                  </span>
-                </div>
-                <div style={{ color: c.muted, fontSize: 12.5, lineHeight: 1.5, minHeight: 38 }}>
-                  {excerpt || <i style={{ color: c.muted2 }}>No current state written yet.</i>}
-                </div>
-                <div style={{ marginTop: 10, color: c.link, fontSize: 12 }}>Open brain →</div>
-              </div>
-            </Card>
+            <button key={a.id} className="brain-card" onClick={() => onOpen(a.id)} data-testid="brain-card">
+              <header>
+                <ProjectIcon name={a.name} tags={a.tags} logo={catalogIdOf(a.tags)} size={30} still />
+                <strong>{a.name}</strong>
+                <small>
+                  {md.split('\n').length} lines
+                  {spokeCount > 0 ? ` · ${spokeCount} note${spokeCount > 1 ? 's' : ''}` : ''}
+                </small>
+              </header>
+              <p>{excerpt || <i>No current state written yet.</i>}</p>
+              <span className="text-button">Open brain →</span>
+            </button>
           )
         })}
       </div>
 
       {without.length > 0 && (
-        <div style={{ marginTop: 26 }}>
-          <div
-            style={{
-              fontFamily: font.display,
-              fontWeight: 700,
-              fontSize: 13,
-              color: c.muted,
-              marginBottom: 10,
-            }}
-          >
-            No brain yet
-          </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div className="brain-without">
+          <h2>No brain yet</h2>
+          <div>
             {without.map((a) => (
-              <span
-                key={a.id}
-                onClick={() => onOpen(a.id)}
-                className="dc-hoverborder"
-                style={{
-                  ...mono,
-                  fontSize: 12,
-                  color: c.muted,
-                  border: `1px solid ${c.border}`,
-                  borderRadius: 7,
-                  padding: '5px 11px',
-                  cursor: 'pointer',
-                }}
-              >
-                {a.name} +
-              </span>
+              <button key={a.id} className="chip" onClick={() => onOpen(a.id)}>
+                <ProjectIcon name={a.name} tags={a.tags} logo={catalogIdOf(a.tags)} size={18} still mood="sleeping" />
+                {a.name}
+              </button>
             ))}
           </div>
         </div>
@@ -697,8 +867,12 @@ function Palette({ apps, close, onGo }: { apps: TApp[]; close: () => void; onGo:
   const [q, setQ] = useState('')
   const [selected, setSelected] = useState(0)
   const commands: { label: string; route: Route }[] = [
-    { label: 'Build a new project', route: { name: 'apps' } },
+    { label: 'Ask sandboxd', route: { name: 'assistant' } },
+    { label: 'My apps', route: { name: 'apps' } },
     { label: 'Project memory', route: { name: 'brain' } },
+    { label: 'Free apps', route: { name: 'discover' } },
+    { label: 'Add an agent', route: { name: 'agents' } },
+    { label: 'AI', route: { name: 'settings', section: 'ai' } },
     { label: 'Model connections', route: { name: 'settings', section: 'models' } },
     { label: 'Connect a coding agent', route: { name: 'settings', section: 'agents' } },
     { label: 'Git credentials', route: { name: 'settings', section: 'git' } },
@@ -744,5 +918,32 @@ function Palette({ apps, close, onGo }: { apps: TApp[]; close: () => void; onGo:
       </div>
       <p className="field-help">↑ ↓ to choose · Enter to open · Esc to close</p>
     </Dialog>
+  )
+}
+
+// One click between light and dark, always in the sidebar.
+function ThemeButton() {
+  const [theme, setTheme] = useState(resolvedTheme())
+  useEffect(() => onThemeChange(() => setTheme(resolvedTheme())), [])
+  const next = theme === 'dark' ? 'light' : 'dark'
+  return (
+    <button onClick={toggleTheme} data-testid="theme-toggle" aria-label={`Switch to ${next} mode`}>
+      <Icon name={next === 'dark' ? 'moon' : 'sun'} size={16} />
+      <span>{next === 'dark' ? 'Dark mode' : 'Light mode'}</span>
+    </button>
+  )
+}
+
+// A sidebar entry's name, with what it is underneath (Mobile app, Web app, Agent).
+function SidebarLabel({ name, kind, icon }: { name: string; kind: string; icon: IconName }) {
+  return (
+    <span className="sidebar-label">
+      <span className="sidebar-name">{name}</span>
+      {/* aria-hidden: the button keeps the plain name (the title says it too). */}
+      <small className="sidebar-kind" data-testid="sidebar-kind" aria-hidden="true">
+        <Icon name={icon} size={10} />
+        {kind}
+      </small>
+    </span>
   )
 }

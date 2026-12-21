@@ -20,6 +20,7 @@ tags:
   - name: sandboxes
   - name: tasks
   - name: snapshots
+  - name: agents
 
 paths:
   /version:
@@ -57,8 +58,8 @@ paths:
       tags: [apps]
       summary: Edit the runtime-editable settings (allowlisted)
       description: >
-        Accepts ONLY the allowlisted editable fields: lifecycle tunables and
-        agents.default_models. Any other key (auth, egress, networking, secrets,
+        Accepts ONLY the allowlisted editable fields: lifecycle tunables,
+        agents.default_models, agents.time_zone and agents.default_ai. Any other key (auth, egress, networking, secrets,
         version, …) is rejected with 400. Persisted and hot-applied.
       requestBody:
         required: true
@@ -83,6 +84,18 @@ paths:
                         Per-agent default model id (agent -> model). Merges into the
                         stored map; an empty value clears that agent's default. Only
                         runnable agents are accepted.
+                    time_zone:
+                      type: string
+                      description: >
+                        IANA time zone agents run in (TZ), e.g. "Europe/Paris"; ""
+                        means UTC. Agents are made again to pick up a change.
+                    default_ai:
+                      allOf: [{ $ref: "#/components/schemas/DefaultAI" }]
+                      description: >
+                        Replaces the AI new chats start with (console Settings → AI).
+                        An empty agent resets it to the built-in free AI; otherwise
+                        the agent must be a runnable coding agent (400 if unknown).
+                        provider is at most 100 characters, model at most 200.
       responses:
         "200":
           description: Updated settings.
@@ -1332,6 +1345,7 @@ paths:
                         checkpoint_id: { type: string }
                         can_revert: { type: boolean }
                         created_at: { type: string, format: date-time }
+                        run_settings: { $ref: '#/components/schemas/RunSettings' }
     post:
       operationId: submitTask
       tags: [tasks]
@@ -1469,32 +1483,33 @@ paths:
       summary: Write a workspace file (atomic)
       description: >
         Writes one file into the sandbox workspace. The `path` query parameter is
-        RELATIVE TO THE WORKSPACE MOUNT ROOT (`/home/sandbox` inside the container),
-        NOT the app directory. The app source lives under `workspace/app`, so the
-        app's runtime manifest must be written as
-        `path=workspace/app/sandbox.yaml`. A bare `path=sandbox.yaml` is accepted
-        but writes to the mount root (`/home/sandbox/sandbox.yaml`), where runtimed
-        does NOT read it for app runtime. Reserved subtrees (`.runtimed/`,
-        `lost+found/`) are refused. The request body is the RAW file content
-        (opaque bytes), not JSON.
+        RELATIVE TO THE APP DIRECTORY (`workspace/app`), the same root as
+        `GET /files` and `/files/content`: the app's runtime manifest is
+        `path=sandbox.yaml`. Missing parent directories are created. Reserved
+        subtrees (`.runtimed/`, `lost+found/`) are refused. The request body is
+        the RAW file content (opaque bytes, binary safe), not JSON, up to 25 MiB.
+        The console uses it for chat attachments, saved under `.attachments/`.
       parameters:
         - in: query
           name: path
           required: true
           schema: { type: string }
           description: >
-            File path relative to the workspace mount root (e.g.
-            `workspace/app/sandbox.yaml`). Absolute paths and `..` are rejected.
+            File path relative to the app directory (e.g. `sandbox.yaml`,
+            `.attachments/20261122-101500-logo.png`). Absolute paths and `..`
+            are rejected.
       requestBody:
         required: true
         description: Raw file content (opaque bytes) — not JSON.
         content:
           text/plain:
             schema: { type: string }
+          application/octet-stream:
+            schema: { type: string, format: binary }
       responses:
         "200": { description: Written }
         "400": { description: Invalid path (absolute, traversal, or reserved subtree) }
-        "413": { description: File exceeds the size limit }
+        "413": { description: File exceeds the 25 MiB limit }
 
   /v1/sandboxes/{id}/files/content:
     parameters: [ { $ref: "#/components/parameters/Id" } ]
@@ -1642,6 +1657,360 @@ paths:
       responses:
         "204": { description: Deleted }
 
+  /v1/agent-catalog:
+    get:
+      operationId: listAgentCatalogEntrys
+      tags: [agents]
+      summary: Agents sandboxd can run (operator agents such as Hermes)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  packages:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        label: { type: string }
+                        description: { type: string }
+                        download: { type: string, description: approximate image size }
+  /v1/assistant:
+    get:
+      operationId: getAssistant
+      tags: [agents]
+      summary: The person's sandboxd agent (main assistant)
+      description: >
+        The sandboxd agent is the coding agent of a hidden project (tagged
+        `sandboxd:assistant`) that can use sandboxd's tools: apps, open-source
+        installs, agents and their conversations. The person chats with it like
+        with any project's coding agent, on any agent and model.
+      responses:
+        "200":
+          description: Its project
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  app_id: { type: string }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: ensureAssistant
+      tags: [agents]
+      summary: Make the person's sandboxd agent, or refresh its tool settings
+      description: >
+        Creates the hidden project on first use. Every call writes the project's
+        tool settings again (opencode.json, .mcp.json) with a fresh secret and
+        sandboxd's current address, so it is safe to call whenever the
+        assistant is opened.
+      responses:
+        "200":
+          description: Its project
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  app_id: { type: string }
+        "500": { $ref: "#/components/responses/Error" }
+
+  /v1/agent-instances:
+    get:
+      operationId: listAgentInstances
+      tags: [agents]
+      summary: The owner's agents
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  agents: { type: array, items: { $ref: "#/components/schemas/AgentInstance" } }
+    post:
+      operationId: createAgentInstance
+      tags: [agents]
+      summary: Add an agent and start it
+      description: >
+        Runs the package's pinned image as a hardened container (non-root, all
+        capabilities dropped, read-only root, no-new-privileges). The agent
+        reaches its model only through the chosen OpenAI-compatible model
+        connection (the key never enters the container) and sandboxd's app
+        tools (list_apps, create_app, ask_app, app_status) over MCP on the
+        proxy port, both with its own agent secret. A Telegram bot token
+        requires the allowed Telegram user IDs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [package, connection_id]
+              properties:
+                package: { type: string, example: hermes }
+                name: { type: string }
+                connection_id: { type: string }
+                model: { type: string }
+                telegram_bot_token: { type: string, writeOnly: true }
+                telegram_allowed_users: { type: string }
+      responses:
+        "201":
+          description: Added and started
+          content:
+            application/json:
+              schema: { type: object, properties: { agent: { $ref: "#/components/schemas/AgentInstance" } } }
+        "202":
+          description: Added, but it could not start (warning explains why)
+        "400": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/agent-instances/{id}:
+    parameters: [ { $ref: "#/components/parameters/Id" } ]
+    get:
+      operationId: getAgent
+      tags: [agents]
+      summary: Get an agent
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentInstance" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteAgentInstance
+      tags: [agents]
+      summary: Remove an agent, its container and its memory
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: updateAgentInstance
+      tags: [agents]
+      summary: Change the model an agent thinks with (it restarts; memory stays)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [connection_id]
+              properties:
+                connection_id: { type: string }
+                model: { type: string, description: "Defaults to the connection's first model" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentInstance" }
+        "400": { $ref: "#/components/responses/Error" }
+  /v1/agent-instances/{id}/start:
+    parameters: [ { $ref: "#/components/parameters/Id" } ]
+    post:
+      operationId: startAgentInstance
+      tags: [agents]
+      summary: Start an agent (re-created with a fresh agent secret when its container is missing)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentInstance" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/agent-instances/{id}/stop:
+    parameters: [ { $ref: "#/components/parameters/Id" } ]
+    post:
+      operationId: stopAgentInstance
+      tags: [agents]
+      summary: Stop an agent
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentInstance" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/agent-instances/{id}/chat:
+    parameters: [ { $ref: "#/components/parameters/Id" } ]
+    post:
+      operationId: chatWithAgent
+      tags: [agents]
+      summary: One chat turn with the agent (through its own API; sandboxd holds its key)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [messages]
+              properties:
+                messages:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      role: { type: string, enum: [user, assistant, system] }
+                      content: { type: string }
+      responses:
+        "200":
+          description: The agent's reply
+          content:
+            application/json:
+              schema: { type: object, properties: { reply: { type: string } } }
+        "502": { $ref: "#/components/responses/Error" }
+  /v1/agent-instances/{id}/messages:
+    parameters: [ { $ref: "#/components/parameters/Id" } ]
+    get:
+      operationId: listAgentMessages
+      tags: [agents]
+      summary: The agent's conversation (one thread per agent), oldest first
+      description: |
+        Includes a reply still being written (state `working`), with its steps so far.
+        Each agent's own stream is translated into the same shape: content, thinking,
+        and steps `{id, tool, label?, status: running|done|failed}`.
+      responses:
+        "200":
+          description: Messages
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  working: { type: boolean }
+                  messages:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        role: { type: string, enum: [user, assistant] }
+                        content: { type: string }
+                        thinking: { type: string }
+                        steps: { type: array, items: { type: object } }
+                        state: { type: string, enum: [working, done, stopped, error] }
+                        error: { type: string }
+                        channel:
+                          type: string
+                          description: "`app` for the chat in sandboxd, `agent` for a message the agent sent on its own (a scheduled job's result), or a messaging channel such as `telegram`."
+                        created_at: { type: string }
+    post:
+      operationId: sendAgentMessage
+      tags: [agents]
+      summary: Send a message; the reply is written by the engine in the background
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content: { type: string, maxLength: 8000, description: Required unless files are attached }
+                attachments: { type: array, maxItems: 10, items: { type: string }, description: Ids of files uploaded to files/ }
+      responses:
+        "202": { description: The message and the reply being written }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: clearAgentMessages
+      tags: [agents]
+      summary: Clear the conversation (the agent keeps its own memory)
+      responses:
+        "204": { description: Cleared }
+        "409": { $ref: "#/components/responses/Error" }
+  /v1/agent-instances/{id}/messages/stop:
+    parameters: [ { $ref: "#/components/parameters/Id" } ]
+    post:
+      operationId: stopAgentMessage
+      tags: [agents]
+      summary: Stop the reply being written
+      responses:
+        "204": { description: Stopped }
+  /v1/agent-instances/{id}/files:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - { in: query, name: name, required: true, schema: { type: string }, description: The file's name }
+    post:
+      operationId: uploadAgentFile
+      tags: [agents]
+      summary: Attach a file (up to 25 MB) for the next message
+      description: >-
+        The body is the file. It is saved in the agent's own uploads folder,
+        where its tools can open it; send its id in a message's attachments.
+      requestBody:
+        required: true
+        content:
+          application/octet-stream: { schema: { type: string, format: binary } }
+      responses:
+        "201":
+          description: Saved
+          content:
+            application/json: { schema: { $ref: "#/components/schemas/AgentAttachment" } }
+        "413": { $ref: "#/components/responses/Error" }
+  /v1/agent-instances/{id}/files/{file}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - { in: path, name: file, required: true, schema: { type: string } }
+    get:
+      operationId: getAgentFile
+      tags: [agents]
+      summary: A file attached in the conversation (pictures inline, others as downloads)
+      responses:
+        "200": { description: The file }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/agent-instances/{id}/ui/{path...}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - { in: path, name: path, required: true, schema: { type: string }, description: Any path of the agent's app, empty for its start page }
+    get:
+      operationId: openAgentApp
+      tags: [agents]
+      summary: The agent's own app (e.g. OpenClaw's Control panel), signed in as its owner
+      description: >-
+        Pages, files and WebSocket upgrades are passed to the agent's own web
+        app. sandboxd signs the owner in with an identity header the agent
+        accepts from sandboxd's address only; sandboxd's credentials are never
+        passed on. Only agents whose instance has ui_label have an app.
+      responses:
+        "200": { description: The app's response, as the agent sent it }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: postAgentApp
+      tags: [agents]
+      summary: A form or action of the agent's own app, signed in as its owner
+      responses:
+        "200": { description: The app's response, as the agent sent it }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: putAgentApp
+      tags: [agents]
+      summary: "Saving something in the agent's own app (e.g. a setting), signed in as its owner"
+      responses:
+        "200": { description: The app's response, as the agent sent it }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: patchAgentApp
+      tags: [agents]
+      summary: "Changing something in the agent's own app, signed in as its owner"
+      responses:
+        "200": { description: The app's response, as the agent sent it }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteAgentApp
+      tags: [agents]
+      summary: "Removing something in the agent's own app, signed in as its owner"
+      responses:
+        "200": { description: The app's response, as the agent sent it }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     bearerAuth:
@@ -1660,6 +2029,28 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    AgentAttachment:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        type: { type: string }
+        size: { type: integer }
+    AgentInstance:
+      type: object
+      properties:
+        id: { type: string }
+        package: { type: string }
+        name: { type: string }
+        connection_id: { type: string }
+        model: { type: string }
+        status: { type: string, enum: [running, starting, stopped, missing] }
+        telegram: { type: boolean }
+        apps_today: { type: integer }
+        apps_per_day: { type: integer }
+        created_at: { type: string, format: date-time }
+        ui_label: { type: string, description: "Name of the agent's own app, served at ui/; absent when it has none" }
+        app_first: { type: boolean, description: "Its own app is a full chat: clients open it first and offer sandboxd's chat second" }
     ClaudeSignIn:
       type: object
       properties:
@@ -1749,6 +2140,10 @@ components:
               type: object
               additionalProperties: { type: string }
               description: "Per-agent default model id (agent -> model), used when a task doesn't specify one. Editable via PATCH agents.default_models."
+            time_zone: { type: string, description: "IANA time zone agents run in (\"\" is UTC). Editable via PATCH agents.time_zone." }
+            default_ai:
+              allOf: [{ $ref: "#/components/schemas/DefaultAI" }]
+              description: "The AI new chats start with, chosen in the console's Settings → AI. Stored for clients; the engine does not apply it to tasks itself (a task still names its own agent/model). Editable via PATCH agents.default_ai."
         presets:
           type: array
           items: { $ref: "#/components/schemas/Preset" }
@@ -1758,6 +2153,16 @@ components:
         editable:
           type: array
           items: { type: string }
+          description: "Dotted names of the fields PATCH accepts (lifecycle.*, agents.default_models, agents.time_zone, agents.default_ai); null when settings are not editable on this instance."
+    DefaultAI:
+      type: object
+      description: >
+        The coding agent, model connection and model new chats start with.
+        An empty agent means the built-in free AI (OpenCode's free tier).
+      properties:
+        agent: { type: string, description: "Coding agent id (opencode, claude-code, codex, pi); \"\" = built-in free AI." }
+        provider: { type: string, description: "Model connection id, or \"\" for the agent's own account / free tier." }
+        model: { type: string, description: "Model id, or \"\" for the default." }
     Error:
       type: object
       properties:
@@ -1783,7 +2188,7 @@ components:
     Preset:
       type: object
       properties:
-        id: { type: string, description: "e.g. react-vite, nextjs, node-express, fastapi, worker." }
+        id: { type: string, description: "e.g. react-vite, nextjs, expo, node-express, fastapi, worker." }
         label: { type: string }
         description: { type: string }
         template: { type: string }
@@ -1924,7 +2329,7 @@ components:
       properties:
         prompt: { type: string }
         agent: { type: string, enum: [opencode, pi, claude-code, codex], default: opencode }
-        provider: { type: string, description: "Configured model connection ID, supported by OpenCode and Pi. Required for Pi. With a connection, model is an exact configured ID; omitted selects its first model." }
+        provider: { type: string, description: "Configured model connection ID, supported by OpenCode, Pi and Codex (Codex needs an OpenAI-compatible connection). Required for Pi. With a connection, model is an exact configured ID; omitted selects its first model." }
         continue: { type: boolean, default: true, description: Resume this agent session when available }
         model:
           type: string
@@ -1935,6 +2340,21 @@ components:
             alias/id (e.g. sonnet). Empty = the agent's default. Max 200 chars; validity
             is the agent's concern (an unknown model fails the task).
         timeout_s: { type: integer, description: "0/omitted = 10m default; max 86400." }
+    RunSettings:
+      type: object
+      description: >
+        Present when the task changed sandbox.yaml (how the app starts). runtimed
+        applies a valid change live (applied), defers worker-only changes to the
+        next start (next_start), or puts the previous file back when the change
+        would break the preview (kept_previous: invalid file, removed file,
+        another web port, or switching between a web app and a worker-only app).
+        message is plain language for the end user.
+      required: [status, message]
+      properties:
+        status: { type: string, enum: [applied, next_start, kept_previous] }
+        message: { type: string }
+        web_command: { type: string }
+        preview_ready: { type: boolean, description: whether the app answered on its health path after the new settings were applied }
     TaskResult:
       type: object
       properties:
@@ -1948,6 +2368,7 @@ components:
         build_status: { type: string, enum: [passed, failed, skipped] }
         build_error_message: { type: string }
         preview_status_after: { type: string }
+        run_settings: { $ref: '#/components/schemas/RunSettings' }
         preview_ok: { type: boolean, description: "Web apps only; omitted for worker-only." }
         app_healthy: { type: boolean }
         duration_ms: { type: integer }

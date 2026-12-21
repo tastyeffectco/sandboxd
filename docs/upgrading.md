@@ -20,7 +20,12 @@ available (anonymous release check) at `GET /v1/settings` → `version`,
 
 ## Upgrade
 
-From your sandboxd source directory (the folder with `install.sh`):
+The easiest way is the console: the version pill at the bottom of the sidebar
+shows when a new release is out, and **Upgrade now** runs the same steps as
+below from inside sandboxd.
+
+From the command line, in your sandboxd source directory (the folder with
+`install.sh`):
 
 ```bash
 ./upgrade.sh
@@ -31,8 +36,11 @@ What it does, in order:
 1. **Backs up** the database (`state/sandboxd.db`) and `.env` to
    `<data-dir>/backups/<timestamp>/`, and records the current commit.
 2. **Fetches** the new code.
-3. **Rebuilds + restarts** the stack (`docker compose build && up -d`). New
-   migrations apply automatically when the control plane boots.
+3. **Installs the new release and restarts** the stack. An install that runs
+   the official release images (`install.sh --pull`, the desktop app) pulls the
+   new release's images and verifies their signatures, like the install did; a
+   source install rebuilds them (`docker compose build`). New migrations apply
+   automatically when the control plane boots.
 4. **Health-checks** the new control plane. If it doesn't become healthy, it
    **restores the backup, reverts the code, and brings the previous version back
    up**, then exits non-zero.

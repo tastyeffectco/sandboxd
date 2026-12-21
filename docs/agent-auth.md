@@ -5,12 +5,14 @@ environment context — **without** putting secrets in the workspace, snapshots,
 container env, logs, events, or task results.
 
 Four coding agents ship behind one adapter interface: **OpenCode**, **Pi**,
-**Claude Code**, and **Codex**. Connect their accounts in Settings. Credentials
+**Claude Code**, and **Codex**. Connect their accounts in Settings (**AI** for
+the plain-words choices, **Coding agents** under Advanced for the details). Credentials
 stay in the control plane and are injected into requests by the auth proxy.
 
 For **local models, remote compatible APIs, and LiteLLM**, use
 [Model connections](model-providers.md). OpenCode and Pi support both
-OpenAI-compatible and Anthropic-compatible endpoints through that API.
+OpenAI-compatible and Anthropic-compatible endpoints through that API;
+Codex supports OpenAI-compatible ones.
 These connections store keys encrypted in SQLite and use temporary proxy
 capabilities. The built-in agent-auth flows described below use the existing
 opaque credential-file store.
@@ -35,7 +37,8 @@ a Claude Pro/Max subscription must sign in to the unmodified Claude Code binary
 through Anthropic's own flow. So sandboxd never stores, imports or proxies a
 Claude subscription login:
 
-- **Sign in with Claude** (the project's Agent panel, or the API below) runs
+- **Sign in with Claude** (shown in the project's chat when Claude is the
+  chosen AI, or the API below) runs
   Claude Code's own `claude auth login` in that project's sandbox. The user opens
   Anthropic's sign-in page, approves, and pastes the code it shows; sandboxd
   types it into Claude Code, as a terminal would. Claude Code keeps the login in
@@ -99,7 +102,7 @@ agent's stored credential for that upstream and injects it. Upstreams:
   Unsupported OAuth refresh flows require re-login in the original CLI.
 
 - **MiniMax** — a credential-only provider: connect a MiniMax API key in
-  Settings → AI Agents (`POST /v1/agents/minimax/api-key`). MiniMax is not a
+  Settings → Coding agents (`POST /v1/agents/minimax/api-key`). MiniMax is not a
   task agent (no CLI, not in the run picker); its key is injected by the proxy
   for the MiniMax direct upstreams. For model selection use a configured MiniMax
   model connection; the account picker does not invent MiniMax models. Legacy
@@ -179,7 +182,7 @@ immediately.
 
 - **No key** → free tier. The default free model is `big-pickle`; override with
   `SANDBOXD_OPENCODE_FREE_MODEL`.
-- **Key connected** (Settings → AI Agents) → the proxy injects it and opencode
+- **Key connected** (Settings → Coding agents) → the proxy injects it and opencode
   gets the full paid catalog, exactly as before. A connected key always wins.
 
 This is **opencode-only** — it's the one provider with a keyless free tier. Every
@@ -189,7 +192,7 @@ unconnected. See `internal/authproxy/proxy.go` (`credFor`) and
 
 ### Per-agent default model (optional)
 
-The task picker and **Settings → AI Agents → Default models** query
+The task picker and **Settings → Coding agents → Default models** query
 `GET /v1/agents/{provider}/models`. This is an authenticated provider catalog,
 not a bundled list of guessed model IDs or CLI aliases. Imported OpenCode/Pi
 models are namespaced by account, for example `openai/<returned-model-id>`.
@@ -258,7 +261,7 @@ layers are injected with **no change to your source**:
   `sandbox.yaml` carelessly, don't touch `/run/agent-auth`, no destructive git
   on the main branch, verify on the loopback port before finishing. It is
   surfaced **read-only** as `agents.system_prompt` in `GET /v1/settings`
-  (Console → Settings → Agent system prompt).
+  (Console → Settings → Instance → Agent system prompt).
 - **Per-app `AGENTS.md`** — the detected stack, upstream repo link, and how-to-run,
   written to `workspace/app/AGENTS.md` on runtime apply (git-ignored via
   `.git/info/exclude`) unless the repo already ships one. This is a **console**

@@ -17,6 +17,15 @@ type Snapshot struct {
 	IdleThresholdSeconds int
 	KeepaliveMaxSeconds  int
 	DefaultModels        map[string]string // agent id -> default model id
+	TimeZone             string            // IANA zone agents run in; "" is UTC
+	DefaultAI            DefaultAI         // the AI new chats start with; zero = free AI
+}
+
+// DefaultAI is the coding agent, connection and model new chats start with.
+type DefaultAI struct {
+	Agent    string `json:"agent"`
+	Provider string `json:"provider"`
+	Model    string `json:"model"`
 }
 
 // Live is the shared, mutable holder. Construct with New; read via the
@@ -46,6 +55,13 @@ func (l *Live) DefaultModel(agent string) string {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 	return l.snap.DefaultModels[agent]
+}
+
+// TimeZone is the IANA time zone agents run in ("" is UTC).
+func (l *Live) TimeZone() string {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	return l.snap.TimeZone
 }
 
 // cloneSnap deep-copies the map so a stored Snapshot never shares mutable state

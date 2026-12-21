@@ -6,21 +6,22 @@ const net = require('node:net')
 
 const ENGINE_URL = 'http://127.0.0.1:9090'
 // The engine release to install: its signed images are pulled, never built.
-const ENGINE_TAG = 'v0.3.23'
-const ENGINE_COMMIT = '3e8d56f0970c1d79aa67b0b1cb58e900306ee9f9'
+const ENGINE_TAG = 'v0.3.28'
+const ENGINE_COMMIT = 'b6fe79114135e6d93a8d8c64dcdb427322b9d63c'
 // Canonical's versioned Ubuntu Base images; hashes from its published SHA256SUMS.
 const ROOTFS = {
   x64: { arch: 'amd64', sha256: 'e77b6f10c2590cef872b33ee9f635a0e3fd1f57fb074c0e52b5c7f56147a0c86' },
   arm64: { arch: 'arm64', sha256: 'a91d5a93010193712d346d761372b7c9db6dfcf093893161c64ca107f05914f2' },
 }
 const STAGES = {
-  packages: 'Installing engine prerequisites…',
-  docker: 'Starting the container runtime…',
+  packages: 'Getting this computer ready…',
+  docker: 'Preparing the space where your apps run…',
   source: 'Downloading sandboxd…',
-  engine: 'Downloading your engine and coding tools…',
-  starting: 'Starting your engine…',
-  health: 'Waiting for the engine to be ready…',
-  ready: 'Checking the connection from Windows…',
+  engine: 'Downloading your AI crew and their tools…',
+  starting: 'Starting sandboxd…',
+  upgrade: 'Updating sandboxd to the new version…',
+  health: 'Almost ready…',
+  ready: 'Finishing up…',
 }
 function decode(buffer) {
   return buffer.includes(0) ? buffer.toString('utf16le').replace(/^\uFEFF/, '') : buffer.toString('utf8')
@@ -102,9 +103,39 @@ function portOpen(port) {
 // user input or renderer-supplied command is executed with Windows admin rights.
 const ENABLE_WSL = String.raw`$ErrorActionPreference='Stop'; try { $p=Start-Process -FilePath "$env:SystemRoot\System32\wsl.exe" -ArgumentList '--install','--no-distribution','--web-download' -Verb RunAs -Wait -PassThru; exit $p.ExitCode } catch { Write-Output 'WSL setup was cancelled or could not request administrator permission.'; exit 1 }`
 
+// isNewerRelease reports whether release a (v1.2.3 or 1.2.3) is newer than b.
+// Anything that isn't an exact release (a dev build) is never newer.
+function isNewerRelease(a, b) {
+  const parse = (v) => /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(v).trim())?.slice(1).map(Number)
+  const x = parse(a)
+  const y = parse(b)
+  if (!x || !y) return false
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]
+  return false
+}
+
 function createWindowsEngine({
   dataDir,
   probe,
+  // engineCommit reports the running engine's commit ("" when unknown), so an
+  // app update can bring its engine along.
+  engineCommit = async () => {
+    try {
+      const res = await fetch(ENGINE_URL + '/version', { signal: AbortSignal.timeout(5000) })
+      return String((await res.json()).commit || '')
+    } catch {
+      return ''
+    }
+  },
+  // engineVersion reports the running engine's release ("" when unknown).
+  engineVersion = async () => {
+    try {
+      const res = await fetch(ENGINE_URL + '/version', { signal: AbortSignal.timeout(5000) })
+      return String((await res.json()).version || '')
+    } catch {
+      return ''
+    }
+  },
   onChange = () => {},
   platform = process.platform,
   arch = process.arch,
@@ -164,21 +195,53 @@ function createWindowsEngine({
     await fs.writeFile(manifestPath + '.tmp', JSON.stringify(manifest), { mode: 0o600 })
     await fs.rename(manifestPath + '.tmp', manifestPath)
   }
+  // One detached keepalive per distro; its Linux lock prevents duplicates.
+  // Closing Electron must not stop the engine or its workloads.
+  function hold() {
+    keepAlive(wsl, [
+      '--distribution',
+      manifest.distro,
+      '--user',
+      'root',
+      '--cd',
+      '/',
+      '--exec',
+      'flock',
+      '-n',
+      '/run/sandboxd-desktop.keepalive',
+      'sleep',
+      'infinity',
+    ])
+  }
   async function setup() {
     if (platform !== 'win32') throw new Error('Automatic engine setup is available on Windows.')
     if (!ROOTFS[arch]) throw new Error('This Windows architecture is not supported.')
     set({ phase: 'checking', busy: true, message: 'Checking this computer…' })
     try {
       if (await probe()) {
-        set({ phase: 'ready', message: 'Your local engine is ready.' })
-        return { ...state }
+        await load()
+        // An engine answers. Update it only when it is ours and the app now pins
+        // another release; an engine the user runs themselves is never touched.
+        const running = manifest?.installed ? await engineCommit() : ''
+        // An engine upgraded from the app ("Upgrade now") is newer than the
+        // release this app pins: keep it. Never move an engine backwards.
+        const newer = !!running && !ENGINE_COMMIT.startsWith(running) && isNewerRelease(await engineVersion(), ENGINE_TAG)
+        if (!running || ENGINE_COMMIT.startsWith(running) || newer) {
+          // WSL stops a distro once no Windows process is attached, even with
+          // the engine running inside: the app must hold the one it found.
+          if (manifest?.installed) hold()
+          set({ phase: 'ready', message: 'Your local engine is ready.' })
+          return { ...state }
+        }
+        set({ phase: 'installing', message: STAGES.upgrade })
+      } else {
+        await load()
       }
-      await load()
       // WSL may retain its localhost listener while our installed engine restarts.
       // Starting the owned distro is safe; never stop an unrelated port owner.
       if (!manifest?.installed && (await isPortOpen(9090)))
         throw new Error(
-          'Another app is using port 9090. Close it or connect to your existing engine using its API address.',
+          'Another app on this computer is using what sandboxd needs (port 9090). Close that app, then click Retry setup.',
         )
       if (!manifest) {
         manifest = { distro: `sandboxd-desktop-${randomBytes(8).toString('hex')}`, installed: false }
@@ -191,7 +254,7 @@ function createWindowsEngine({
         set({
           phase: 'wsl',
           message:
-            'Enabling Windows Subsystem for Linux. Approve the Windows administrator prompt to continue…',
+            'Turning on a Windows feature sandboxd needs. Click Yes in the Windows prompt to continue…',
         })
         const result = await execute(
           powershell,
@@ -205,7 +268,7 @@ function createWindowsEngine({
         )
         if (![0, 3010].includes(result.code))
           throw new Error(
-            'Windows could not enable WSL, or permission was declined. Retry and approve the Windows prompt. Hardware virtualization must be enabled.',
+            'Windows could not turn on the feature sandboxd needs, or permission was declined. Click Retry setup and click Yes in the Windows prompt. If it fails again, virtualization may be turned off in your computer’s settings.',
           )
         check = await execute(wsl, ['--status']).catch(() => ({ code: 1 }))
         if (result.code === 3010 || check.code !== 0) {
@@ -221,7 +284,7 @@ function createWindowsEngine({
         await save()
       }
       const listed = await execute(wsl, ['--list', '--quiet'])
-      if (listed.code !== 0) throw new Error('Cannot list WSL environments. Restart Windows and retry setup.')
+      if (listed.code !== 0) throw new Error('Windows did not answer when sandboxd checked its setup. Restart Windows, then click Retry setup.')
       const names = listed.output.split(/\r?\n/).map((name) => name.trim().toLowerCase())
       if (!names.includes(manifest.distro)) {
         if (manifest.installed)
@@ -246,7 +309,7 @@ function createWindowsEngine({
           )
           if (imported.code !== 0)
             throw new Error(
-              'WSL could not create the engine environment. Restart Windows and retry. Check that hardware virtualization is enabled and disk space is available.',
+              'Windows could not create sandboxd’s engine. Free up some disk space, restart Windows, then click Retry setup. If it fails again, virtualization may be turned off in your computer’s settings.',
             )
           await removeShortcut(manifest.distro).catch(() => {})
         } finally {
@@ -255,7 +318,7 @@ function createWindowsEngine({
       }
       if (!manifest.installed && (await isPortOpen(8080)))
         throw new Error(
-          'Another app is using preview port 8080. Close it, then retry setup. Your partial setup is preserved.',
+          'Another app on this computer is using what sandboxd needs (port 8080). Close that app, then click Retry setup. Your progress is saved.',
         )
       set({ phase: 'installing', message: 'Preparing your engine…' })
       const script = await fs.readFile(path.join(__dirname, 'windows-engine-bootstrap.sh'), 'utf8')
@@ -286,27 +349,12 @@ function createWindowsEngine({
       )
       if (result.code !== 0)
         throw new Error(
-          'Engine setup did not finish. Retry to continue. Details: /var/log/sandboxd-setup.log in your managed WSL environment.',
+          'Setup stopped before it finished. Check that you are online and close some apps you are not using, then click Retry setup. Your progress is saved.',
         )
       manifest.installed = true
       await save()
       set({ installed: true })
-      // One detached keepalive per distro; its Linux lock prevents duplicates.
-      // Closing Electron must not stop the engine or its workloads.
-      keepAlive(wsl, [
-        '--distribution',
-        manifest.distro,
-        '--user',
-        'root',
-        '--cd',
-        '/',
-        '--exec',
-        'flock',
-        '-n',
-        '/run/sandboxd-desktop.keepalive',
-        'sleep',
-        'infinity',
-      ])
+      hold()
       set({ phase: 'starting', message: 'Connecting to your engine…' })
       for (let attempt = 0; attempt < 45; attempt++) {
         if (await probe()) {
@@ -318,7 +366,7 @@ function createWindowsEngine({
         await sleep(2000)
       }
       throw new Error(
-        'The engine started, but Windows cannot reach localhost:9090. Check VPN/firewall settings and WSL localhost forwarding, then retry.',
+        'Your engine started, but this computer can’t connect to it. A VPN or firewall may be blocking it: pause it, then click Retry setup.',
       )
     } catch (error) {
       set({ phase: 'error', message: error.message })
@@ -341,4 +389,4 @@ function createWindowsEngine({
     },
   }
 }
-module.exports = { createWindowsEngine, download, decode, ROOTFS, ENGINE_TAG, ENGINE_COMMIT, ENGINE_URL }
+module.exports = { createWindowsEngine, download, decode, isNewerRelease, ROOTFS, ENGINE_TAG, ENGINE_COMMIT, ENGINE_URL }

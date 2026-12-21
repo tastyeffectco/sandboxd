@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tastyeffectco/sandboxd/control-plane/internal/agentcatalog"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/instancecfg"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/store"
 )
@@ -180,5 +181,115 @@ func TestPatchSettingsUnavailableWithoutLive(t *testing.T) {
 	s := &Server{Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	if w := patchSettings(s, `{"lifecycle":{"idle_threshold_seconds":600}}`); w.Code != http.StatusServiceUnavailable {
 		t.Errorf("got %d, want 503", w.Code)
+	}
+}
+
+// Agents run in the person's time zone: an IANA name is saved and shown, a
+// bad one is refused, "" goes back to UTC, and the container revision moves
+// with it so agents are made again.
+func TestPatchAgentTimeZone(t *testing.T) {
+	s := newSettingsServer(t)
+	w := patchSettings(s, `{"agents":{"time_zone":"Europe/Paris"}}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("set: got %d: %s", w.Code, w.Body)
+	}
+	if s.agentTimeZone() != "Europe/Paris" {
+		t.Errorf("live zone = %q", s.agentTimeZone())
+	}
+	if p, _ := s.Store.GetInstanceSettings(context.Background()); p == nil || p.AgentTimeZone != "Europe/Paris" {
+		t.Errorf("not persisted: %+v", p)
+	}
+	var resp struct {
+		Agents struct {
+			TimeZone string `json:"time_zone"`
+		} `json:"agents"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &resp)
+	if resp.Agents.TimeZone != "Europe/Paris" {
+		t.Errorf("echo time_zone = %q", resp.Agents.TimeZone)
+	}
+	for _, bad := range []string{"Mars/Olympus", "Local", "../../etc/passwd", "Europe/Paris; rm"} {
+		if w := patchSettings(s, `{"agents":{"time_zone":"`+bad+`"}}`); w.Code != http.StatusBadRequest {
+			t.Errorf("%q: got %d, want 400", bad, w.Code)
+		}
+	}
+	if s.agentTimeZone() != "Europe/Paris" {
+		t.Errorf("a refused zone changed the setting: %q", s.agentTimeZone())
+	}
+	if w := patchSettings(s, `{"agents":{"time_zone":""}}`); w.Code != http.StatusOK || s.agentTimeZone() != "" {
+		t.Errorf("clear: %d %q", w.Code, s.agentTimeZone())
+	}
+}
+
+func TestContainerRevFollowsTimeZone(t *testing.T) {
+	pkg, _ := agentcatalog.Get("hermes")
+	if containerRev(pkg, "") == containerRev(pkg, "Europe/Paris") {
+		t.Error("a new time zone must make agents again")
+	}
+	if got := browserEnv("Asia/Tokyo"); !reflect.DeepEqual(got, []string{"HOME=/tmp", "TZ=Asia/Tokyo"}) {
+		t.Errorf("browserEnv = %v", got)
+	}
+}
+
+// Settings → AI: the AI new chats start with is saved, echoed, survives a
+// restart (persisted) and resets to the free AI with an empty agent.
+func TestPatchAgentDefaultAI(t *testing.T) {
+	s := newSettingsServer(t)
+	w := patchSettings(s, `{"agents":{"default_ai":{"agent":"opencode","provider":"conn-1","model":"deepseek/deepseek-v4-pro"}}}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("patch: %d %s", w.Code, w.Body)
+	}
+	var got struct {
+		Agents struct {
+			DefaultAI instancecfg.DefaultAI `json:"default_ai"`
+		} `json:"agents"`
+		Editable []string `json:"editable"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	want := instancecfg.DefaultAI{Agent: "opencode", Provider: "conn-1", Model: "deepseek/deepseek-v4-pro"}
+	if got.Agents.DefaultAI != want {
+		t.Fatalf("echo = %+v, want %+v", got.Agents.DefaultAI, want)
+	}
+	if !strings.Contains(strings.Join(got.Editable, ","), "agents.default_ai") {
+		t.Fatalf("editable misses agents.default_ai: %v", got.Editable)
+	}
+	if s.Live.Snapshot().DefaultAI != want {
+		t.Fatalf("live = %+v", s.Live.Snapshot().DefaultAI)
+	}
+	persisted, err := s.Store.GetInstanceSettings(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := persisted.AgentDefaultAI; p.Agent != want.Agent || p.Provider != want.Provider || p.Model != want.Model {
+		t.Fatalf("persisted = %+v", p)
+	}
+	// Other settings are untouched.
+	if persisted.IdleThresholdSeconds != 2100 {
+		t.Fatalf("idle threshold changed: %d", persisted.IdleThresholdSeconds)
+	}
+
+	if w := patchSettings(s, `{"agents":{"default_ai":{"agent":""}}}`); w.Code != http.StatusOK {
+		t.Fatalf("reset: %d %s", w.Code, w.Body)
+	}
+	if s.Live.Snapshot().DefaultAI != (instancecfg.DefaultAI{}) {
+		t.Fatalf("reset left %+v", s.Live.Snapshot().DefaultAI)
+	}
+}
+
+func TestPatchAgentDefaultAIValidation(t *testing.T) {
+	for _, body := range []string{
+		`{"agents":{"default_ai":{"agent":"rm -rf"}}}`,
+		`{"agents":{"default_ai":{"agent":"opencode","model":"` + strings.Repeat("x", 201) + `"}}}`,
+		`{"agents":{"default_ai":{"agent":"opencode","secret":"x"}}}`,
+	} {
+		s := newSettingsServer(t)
+		if w := patchSettings(s, body); w.Code != http.StatusBadRequest {
+			t.Errorf("%s: got %d, want 400", body, w.Code)
+		}
+		if s.Live.Snapshot().DefaultAI != (instancecfg.DefaultAI{}) {
+			t.Errorf("%s: live changed", body)
+		}
 	}
 }

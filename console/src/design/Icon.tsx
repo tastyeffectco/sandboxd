@@ -15,6 +15,7 @@ const paths = {
   chevron: 'm7 10 5 5 5-5',
   monitor: 'M3 3h18v14H3z M8 21h8 M12 17v4',
   phone: 'M7 2h10v20H7z M11 18h2',
+  laptop: 'M4 5h16v11H4z M2 19h20',
   terminal: 'm4 6 6 6-6 6 M13 18h7',
   lock: 'M5 10h14v11H5z M8 10V6a4 4 0 0 1 8 0v4',
   history: 'M3 11a9 9 0 1 1 3 8 M3 4v7h7 M12 7v5l3 2',
@@ -23,6 +24,9 @@ const paths = {
   check: 'm5 12 4 4L19 6',
   logout: 'M9 3H3v18h6 M10 12h11 m-5-5 5 5-5 5',
   refresh: 'M20 7a9 9 0 1 0 1 8 M20 2v6h-6',
+  edit: 'M4 20h4L19 9l-4-4L4 16z M14 6l4 4',
+  sun: 'M12 2.5v2 M12 19.5v2 M2.5 12h2 M19.5 12h2 M5.3 5.3l1.4 1.4 M17.3 17.3l1.4 1.4 M5.3 18.7l1.4-1.4 M17.3 6.7l1.4-1.4 M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8z',
+  moon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
 }
 export type IconName = keyof typeof paths
 export function Icon({ name, size = 18, style }: { name: IconName; size?: number; style?: CSSProperties }) {

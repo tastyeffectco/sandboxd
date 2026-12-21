@@ -2,6 +2,7 @@ package sandboxspec
 
 import (
 	"database/sql"
+	"slices"
 	"strings"
 	"testing"
 
@@ -161,5 +162,47 @@ func TestPreviewLabelsStale(t *testing.T) {
 	}
 	if !PreviewLabelsStale(flatRule, previewhost.Scheme{Domain: "old.example", Style: previewhost.StyleFlat, Tag: "eu2"}) {
 		t.Error("flat labels of another tag: want stale")
+	}
+}
+
+// The container carries its own public preview URL (for Expo Go), matching the
+// API's preview_url; a preview-less sandbox carries none.
+func TestBuildPassesPreviewURL(t *testing.T) {
+	e := Env{Image: "img", PreviewDomain: "example.test", PreviewTLS: true, PublicHTTPPort: "443"}
+	if env := Build(row(), e).Env; !slices.Contains(env, "RUNTIMED_PREVIEW_URL=https://s-01TEST-3000.preview.example.test") {
+		t.Errorf("preview URL env missing: %v", env)
+	}
+
+	sb := row()
+	sb.WebPort = sql.NullInt64{Int64: 4321, Valid: true}
+	desktop := Env{Image: "img", PreviewDomain: "localhost", PublicHTTPPort: "8080"}
+	if got := PreviewURL(sb, desktop); got != "http://s-01TEST-4321.preview.localhost:8080" {
+		t.Errorf("desktop preview URL = %q", got)
+	}
+
+	worker := row()
+	worker.Ports = nil
+	if strings.Contains(strings.Join(Build(worker, e).Env, "\n"), "RUNTIMED_PREVIEW_URL") {
+		t.Error("a preview-less sandbox must not get a preview URL")
+	}
+}
+
+func TestPreviewURLStale(t *testing.T) {
+	env := []string{"PATH=/bin", "RUNTIMED_PREVIEW_URL=http://s-A-3000.preview.ex.test"}
+	cases := []struct {
+		name string
+		env  []string
+		want string
+		out  bool
+	}{
+		{"same URL", env, "http://s-A-3000.preview.ex.test", false},
+		{"scheme changed", env, "https://s-A-3000.preview.ex.test", true},
+		{"no preview now", env, "", false},
+		{"created before the env existed", []string{"PATH=/bin"}, "http://s-A-3000.preview.ex.test", false},
+	}
+	for _, c := range cases {
+		if got := PreviewURLStale(c.env, c.want); got != c.out {
+			t.Errorf("%s: got %v want %v", c.name, got, c.out)
+		}
 	}
 }

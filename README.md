@@ -1,9 +1,9 @@
 <h1 align="center">sandboxd</h1>
 
 <p align="center">
-  <b>Open-source, self-hosted AI app builder.</b><br/>
-  Prompt it and a coding agent builds real apps in isolated sandboxes on <b>your</b>
-  server — each live at a preview URL. You own the infra, code, and data. MIT.
+  <b>Your own AI agents, working for you around the clock, on your computer.</b><br/>
+  They take on jobs, keep at them, report back, and build the apps you need along the way.<br/>
+  Free to start · No code · Runs on your machine · Open source (MIT)
 </p>
 
 <h3 align="center">🔥 Trend of the Day on Trendshift</h3>
@@ -34,147 +34,138 @@
   <a href="https://github.com/sponsors/tastyeffectco"><img alt="Sponsor" src="https://img.shields.io/badge/%E2%9D%A4%20Sponsor-tastyeffectco-db61a2?logo=githubsponsors&logoColor=white"></a>
 </p>
 
----
-
-<p align="center"><b>Prompt → a real, running app on <i>your</i> server, at its own URL.</b><br/>See it in action 👇</p>
-
-<div align="center">
-<table>
-  <tr>
-    <td width="50%"><img alt="Build an app from a prompt in the sandboxd console" src="https://github.com/user-attachments/assets/582f5c46-af57-41c1-b9ed-4081d1075c51"><br><sub><b>1 · Build from a prompt</b> — an agent builds it in an isolated sandbox, live at a preview URL.</sub></td>
-    <td width="50%"><img alt="Drive sandboxd from the API / CLI" src="https://github.com/user-attachments/assets/0854fbd6-6801-42e3-bb42-55f8a4f9ead7"><br><sub><b>2 · Or drive the API</b> — every action is a <code>/v1</code> call, headless &amp; scriptable.</sub></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><br><b>▶ <a href="https://sandboxd.io/demo/">Try the live demo</a></b><br><sub>Click around a real console with sample data — no install.</sub><br><br></td>
-  </tr>
-</table>
-</div>
-
----
-
-<h3 align="center">📣 Stay in the loop</h3>
 
 <p align="center">
-  Self-hosting is <b>MIT and free, forever</b> — <code>git clone</code> and you're done.<br/>
-  Want the <b>1.0 release + occasional product updates</b>, or a <b>managed cloud</b> so you don't run the box yourself? Two links:
+  <img alt="sandboxd: the Hermes agent watching flight prices and planning meals, in front of an app it uses" src="docs/images/readme/hero.webp" width="100%">
 </p>
-
-<p align="center">
-  <a href="https://sandboxd.io/?news=1"><img alt="Get 1.0 + release news" src="https://img.shields.io/badge/%F0%9F%93%AC%20Get%201.0%20%2B%20release%20news-subscribe-0a0a0a?style=for-the-badge"></a>
-  &nbsp;
-  <a href="https://sandboxd.io/?waitlist=cloud"><img alt="sandboxd Cloud waitlist" src="https://img.shields.io/badge/%E2%98%81%EF%B8%8F%20sandboxd%20Cloud-join%20the%20waitlist-ff6b00?style=for-the-badge"></a>
-</p>
-
-<p align="center"><sub>No spam, one-click unsubscribe, and the cloud is <b>optional</b> — the self-hosted engine is always the full product.</sub></p>
 
 ---
+
+<p align="center">
+  Maintained by Abdelouahed El Kasri. sandboxd is the infrastructure under uPilote and Yalla Sawi.<br/>
+  <a href="https://sandboxd.io">https://sandboxd.io</a>
+</p>
 
 ## What is sandboxd?
 
-The apps where you type *"build me a todo app"* and a working site appears at its
-own link — Lovable, Bolt, v0, Replit. **sandboxd is the open-source engine that
-makes that work, on your own server.** One HTTP request and it:
+**An AI crew that works for you: agents first, apps on demand.**
 
-1. spins up a **private, isolated container** (its own filesystem + limits),
-2. runs an **AI coding agent inside it** against your prompt, and
-3. hands the app a **live preview URL**.
+Chatbots answer and forget. sandboxd's agents **keep working**: they remember
+you, run jobs on a schedule, browse the web, message you on Telegram, and use
+(or build) apps to get things done. You talk to them in plain words.
 
-Idle sandboxes **sleep and wake on demand**, so one ordinary box holds many apps
-instead of a VM each. Under the hood it's deliberately small: **one Go program
-driving Docker**, Traefik for URLs, SQLite for state — no Kubernetes, no separate
-database, no queue.
+| You say… | Your crew… |
+|---|---|
+| *"Watch flight prices to Marrakech and tell me when it drops under €120"* | an agent checks every morning and messages you the moment it does |
+| *"Plan my dinners every week from my recipes"* | an agent makes the plan every Sunday and sends it to you |
+| *"Build me a recipe app with a shopping list"* | a coding agent builds a real, working app in minutes, with its own link |
+| *"Install Excalidraw for me"* | sets up a popular free app in one click |
 
-**Bring your own models.** Run **OpenCode or Pi** against local or remote
-**OpenAI-compatible** and **Anthropic-compatible** endpoints. Add connections,
-model aliases and token limits in the console; provider keys stay encrypted on
-the control plane. Use your local model server or a LiteLLM gateway, including
-gateways routing to AWS Bedrock. [Set up model connections →](docs/model-providers.md)
+Everything runs on **your** computer or server: your apps, your code and your
+data live there, and no subscription is needed. It starts free with a built-in
+AI, and you can plug in ChatGPT, Claude, any other AI, or a model running on
+your own computer whenever you like.
 
-## Two ways to use it
+## How it works
 
-- **API-first** — everything is a `/v1` call, so you can build sandboxd into your
-  own product.
-- **Optional web console** — the fastest, **no-code** way to use it hands-on:
-  create an app, chat to a coding agent, watch the live preview, edit files, and
-  review a git diff & push — all in a browser. It's a **pure `/v1` client**; the
-  engine runs perfectly headless without it.
+```mermaid
+flowchart LR
+    you(["🧑 You"]) -- "plain words" --> agent["🤖 sandboxd<br/>(Home)"]
+    agent -- "hand off a job" --> crew["🛰️ Your agents<br/>Hermes · OpenClaw · OpenMausBot"]
+    crew -- "report back" --> tg["📲 You, on Telegram<br/>or in the chat"]
+    agent -- "build an app" --> sb["📦 Private sandbox<br/>a coding agent writes it"] --> url["🌐 Your app<br/>at its own link"]
+    crew -. "use and update" .-> url
+    agent -- "install a free app" --> free["🧩 Open-source app<br/>ready to use"]
+```
 
-> **New here? Start with the console. Building a product? Drive the API.**
-
-The console starts with your idea: describe an app, choose a stack and agent,
-then work in a persistent conversation beside preview, code, terminal and Git.
-Settings groups model connections, coding-agent accounts, Git credentials and
-security controls. Workspace menus expose secrets, versions, memory and runtime
-tools. See the [console guide](console/README.md) for the complete workflow.
-
-## What can you build?
-
-Anything you can describe — no code needed. Open the console (or the desktop
-app) and:
-
-- **✨ Describe it** — "a habit tracker", "a landing page for my bakery", "a team
-  dashboard". A coding agent builds it in its own sandbox.
-- **👀 Watch it come alive** — the app runs at a live preview URL while the agent
-  works, and refreshes when each change lands.
-- **💬 Keep shaping it** — chat to change anything; every step is a checkpoint
-  you can restore.
-- **🚀 Make it yours** — review the code, commit and push it to your own Git
-  repository.
-
-OpenCode's free models are built in, so you can start without an account; bring
-your own subscription or models whenever you like.
+1. **Ask on Home.** One chat with the sandboxd agent, your crew's lead. It
+   hands each job to the right agent, or starts building.
+2. **Your agents get to work, and keep at it.** Each runs in its own locked-down
+   container with its own memory, on a schedule or whenever you ask, and tells you
+   what it found.
+3. **Apps when you need them.** A coding agent builds each app in a private
+   sandbox while you watch the live preview. Chat to change anything; every step
+   is saved, so you can go back.
 
 <p align="center">
-  <a href="https://sandboxd.io/guides/images-stacks-presets">Base image, stacks &amp; presets</a> &nbsp;·&nbsp;
-  <a href="https://sandboxd.io/reference/architecture">Architecture</a>
+  <img alt="An app built from one sentence, live next to its chat" src="docs/images/readme/app-preview.webp" width="100%">
 </p>
 
-> **Dev → prod, never shorter:** prompt an app into a sandbox, iterate on a live
-> preview, then self-host it on your own server in [one command](#-deploy-to-a-vps-in-one-click).
+## A quick tour
 
-## Quick start
+<table>
+  <tr>
+    <td width="50%" valign="top"><img alt="Home: one chat with the sandboxd agent" src="docs/images/readme/home.webp"><br><b>Home</b><br><sub>One chat with your crew's lead: hand off a job, ask for an app, or ask what your agents did today.</sub></td>
+    <td width="50%" valign="top"><img alt="Add an agent" src="docs/images/readme/agents.webp"><br><b>Your agents</b><br><sub>Hermes, OpenClaw and OpenMausBot, or several of each, each with its own memory.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img alt="A chat with Hermes" src="docs/images/readme/agent-chat.webp"><br><b>Agents that keep working</b><br><sub>Hermes watches flight prices every morning, then plans dinners and fills the shopping list in your Recipe Box app.</sub></td>
+    <td width="50%" valign="top"><img alt="My apps" src="docs/images/readme/my-apps.webp"><br><b>My apps</b><br><sub>Every app your crew built, plus what's trending on GitHub.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img alt="Free apps" src="docs/images/readme/free-apps.webp"><br><b>Free apps</b><br><sub>Excalidraw, draw.io, Uptime Kuma and many more, installed in one click.</sub></td>
+    <td width="50%" valign="top"><img alt="Settings: choose your AI" src="docs/images/readme/settings-ai.webp"><br><b>Choose your AI</b><br><sub>Free to start. Add ChatGPT, Claude, OpenRouter, CometAPI or a model on your own computer.</sub></td>
+  </tr>
+</table>
 
-Needs **Docker + the Compose plugin** and **git** on Linux (macOS via Docker
-Desktop is best-effort). Runs natively on **amd64 and arm64** — including
-Apple Silicon Macs and arm64 Linux hosts (e.g. AWS Graviton) — every image
-builds from multi-arch bases with no cross-compilation. Install in one line:
+<p align="center">
+  <b>▶ <a href="https://sandboxd.io/demo/">Try the live demo</a></b> · click around with sample data, nothing to install<br/>
+  <sub>Light or dark: one click on <b>Dark mode / Light mode</b> at the bottom of the sidebar. sandboxd starts light; <b>Settings → Appearance</b> can follow your computer instead.</sub>
+</p>
+
+## What your crew can do
+
+- **🤖 Agents that work around the clock.** Open-source assistants
+  ([Hermes](https://github.com/NousResearch/hermes-agent), OpenClaw,
+  OpenMausBot) that remember you, run scheduled jobs, browse the web, reach you
+  on Telegram, and create or change apps to get the job done. Add several of
+  each. Only agents that run fully on your machine, each in its own locked-down
+  container with no keys inside. [Agents →](docs/operator-agents.md)
+- **💬 One lead for the whole crew.** The sandboxd agent hands jobs to your
+  agents, brings the answers back, and never deletes anything without your yes.
+  [The sandboxd agent →](docs/sandboxd-agent.md)
+- **✨ Apps built on demand.** A habit tracker, a landing page for your bakery, a
+  team dashboard. A coding agent builds it in minutes; attach your logo or photos
+  and it uses them.
+- **📱 Phone apps too.** Ask for an app for your phone and you get a real
+  iPhone and Android app (Expo / React Native): see it in a phone frame right
+  away, then open it on your own phone with the free Expo Go app. Native builds
+  and a USB cable path for Android are coming. [Mobile apps →](docs/mobile-apps.md)
+- **🧩 Free apps in one click.** Popular open-source apps (whiteboards,
+  diagrams, notes, PDF tools, a CAD modeler, a physics simulator…), each tested
+  and ready. [Free apps →](docs/free-apps.md)
+- **🧠 Pick your AI.** Free by default. In **Settings → AI**, connect your
+  ChatGPT or Claude subscription, OpenRouter, CometAPI, or a model on your own
+  computer (Ollama, LM Studio). [Model connections →](docs/model-providers.md)
+- **🚀 Keep what you build.** The code is yours: push it to your own Git
+  repository or run it on your own server.
+
+## Get started
+
+**🖥️ Windows or macOS: the desktop app.** Click **Install & start** and it sets
+everything up by itself: no Docker, no terminal, no account.
+[Download and setup →](docs/desktop.md)
+
+**🐧 Linux, a server, or your own machine: one command.** Needs Docker (with the
+Compose plugin) and git.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/tastyeffectco/sandboxd/main/install.sh | bash
 ```
 
-On a clean stable release checkout with `cosign` installed, it pulls and verifies
-the matching prebuilt images. Otherwise it builds from source. It starts the
-stack **with the web console**, and prints your
-**console URL**. Create your password on first visit, then connect an agent
-under **Settings**, create an app, and build. No code needed.
+It prints your link: open it, create a password, and tell sandboxd what you want
+on **Home**: hand off a job or ask for an app. Works on Intel/AMD and ARM, including Apple Silicon.
 
-- **Build from source instead:** run **`./install.sh --build`** — a first-class,
-  fully-supported path. Compiles every image locally so you audit exactly what
-  runs. Prebuilt images are multi-arch, **cosign-signed with build provenance**
-  by [the release workflow](.github/workflows/release-images.yml). The installer
-  verifies each pulled digest against that workflow's identity at the exact
-  release tag before starting services. `./install.sh --pull` requires those
-  checks to succeed; `--build` and custom image names use local builds. No
-  signing tools are downloaded by the installer. A failure falls back to source
-  in automatic mode, or stops without starting the stack in `--pull` mode.
-- **Console:** `http://console.localhost` — create your password on first visit.
-  Run **`./console-login.sh`** to show the URL or reset the password.
-- **API:** `http://127.0.0.1:9090` (`curl http://127.0.0.1:9090/healthz` → `ok`)
-- **Desktop (Electron):** the same builder in a native macOS/Windows app, with
-  local or remote engine connections. Desktop installation is on by default on
-  macOS; on Windows, the app offers **Install & open workspace** to provision
-  its own local WSL engine. `install.ps1` remains available for existing Docker
-  Desktop/WSL setups. Opt out of CLI desktop installation with
-  `--no-desktop` / `-NoDesktop` or `SANDBOXD_DESKTOP=0`. The initial signed desktop
-  release must be published before automatic downloads are available; see
-  [desktop setup, source builds and release status](docs/desktop.md).
-- **Headless:** `--no-console --no-desktop` (Windows: `-NoConsole -NoDesktop`).
-- **Upgrade later:** run **`./upgrade.sh`** — it backs up your database first,
-  health-checks the new version, and rolls back automatically if it fails
-  ([Upgrading](docs/upgrading.md)). `./upgrade.sh --check` shows your version.
+**☁️ No computer to spare?** [Deploy to a VPS in one click](#-deploy-to-a-vps-in-one-click)
+or let us [run it for you](#managed--we-run-it-for-you).
 
-Prefer the API? Connect an agent once, create a sandbox, hand it a prompt:
+## For developers
+
+sandboxd is also an **engine you can build on**. Everything the console does is a
+`/v1` HTTP call, so you can run many sandboxes for your own users: an AI
+app-builder, an agent platform, a coding playground, or per-user preview
+environments.
+
 ```bash
 API=http://127.0.0.1:9090
 curl -s -XPOST $API/v1/agents/claude-code/api-key -d '{"api_key":"sk-ant-..."}'
@@ -183,7 +174,53 @@ curl -s -XPOST $API/v1/sandboxes/$ID/tasks -d '{"prompt":"build a todo app on po
 # open the result at  http://s-$ID-3000.preview.localhost
 ```
 
-**Full walkthrough → [sandboxd.io/quickstart](https://sandboxd.io/quickstart).**
+**Under the hood**
+
+- **One Go program driving Docker,** with Traefik for links and SQLite for state:
+  no Kubernetes, no separate database, no queue.
+- **Isolated sandboxes:** a hardened container per app, with its own files,
+  limits and live preview link. Idle apps sleep and wake on demand, so one
+  ordinary machine holds many.
+- **Coding agents:** OpenCode, Claude Code, Codex and Pi. **No credential ever
+  enters a sandbox** (a proxy adds it on the wire), and every task is
+  checkpointed and revertible.
+- **Bring any model:** OpenAI- and Anthropic-compatible endpoints, local servers
+  and LiteLLM gateways (including AWS Bedrock). Keys stay encrypted on the
+  control plane.
+- **Runtime presets:** React/Vite, Next.js, Mobile app (Expo), Node/Express, FastAPI, Worker.
+  [Base image, stacks &amp; presets →](https://sandboxd.io/guides/images-stacks-presets)
+- **Files, Git and secrets:** in-browser editor and diffs, commit and push,
+  encrypted write-only secrets per app. Snapshots, fork and restore, activity
+  timeline, per-process logs. [Architecture →](https://sandboxd.io/reference/architecture)
+
+<details>
+<summary><b>Install options</b> (verified images, build from source, headless, upgrades)</summary>
+
+- **Console:** `http://console.localhost`. Run **`./console-login.sh`** to show
+  the URL or reset the password.
+- **API:** `http://127.0.0.1:9090` (`curl http://127.0.0.1:9090/healthz` → `ok`)
+- **Verified images:** on a clean stable release checkout with `cosign`
+  installed, the installer pulls the prebuilt multi-arch images and verifies each
+  one is **cosign-signed with build provenance** by
+  [the release workflow](.github/workflows/release-images.yml) at the exact
+  release tag. `./install.sh --pull` requires those checks; a failure in
+  automatic mode falls back to building from source.
+- **Build from source:** **`./install.sh --build`** compiles every image locally,
+  so you audit exactly what runs. A first-class, fully supported path.
+- **Desktop app from the CLI:** installed by default on macOS; opt out with
+  `--no-desktop` / `-NoDesktop` or `SANDBOXD_DESKTOP=0`. `install.ps1` remains for
+  existing Docker Desktop/WSL setups on Windows.
+- **Headless:** `--no-console --no-desktop` (Windows: `-NoConsole -NoDesktop`).
+- **Upgrade later:** **`./upgrade.sh`** backs up your database, health-checks the
+  new version and rolls back automatically if it fails
+  ([Upgrading](docs/upgrading.md)). `./upgrade.sh --check` shows your version.
+
+</details>
+
+**Full walkthrough → [sandboxd.io/quickstart](https://sandboxd.io/quickstart)** ·
+**[Console guide](console/README.md)** · **[`AGENTS.md`](AGENTS.md)** for driving
+it from your own agent. Just need one or two containers, with no AI? A shell
+script or `docker run` is simpler ([why not just a script?](https://sandboxd.io/what-is-sandboxd)).
 
 ## 🚀 Deploy to a VPS in one click
 
@@ -212,30 +249,6 @@ curl -fsSL https://raw.githubusercontent.com/tastyeffectco/sandboxd/main/deploy/
 
 Full per-provider walkthrough: [deploy/DEPLOY.md](deploy/DEPLOY.md).
 
-## What you get
-
-- **Isolated sandboxes** — a hardened container per app with a workspace + live
-  preview URL; sleep/wake so idle apps cost nothing.
-- **Built-in agents** — OpenCode & Claude Code. **No credential ever enters a
-  sandbox** (a proxy injects it on the wire), and every task is **checkpointed &
-  revertible**.
-- **Runtime presets** — React/Vite, Next.js, Node/Express, FastAPI, Worker; boot
-  to a preview and reload after agent edits.
-- **Files, Git & secrets** — in-browser editor + diffs, commit & push, per-app
-  config/secrets (encrypted, write-only).
-- **Snapshots / fork / restore**, an activity timeline, per-process logs, and live
-  lifecycle tuning.
-
-## Who's it for?
-
-**✅ Use it** if you run **many sandboxes for other people** — an AI app-builder,
-an agent platform, a coding playground, per-user or per-branch preview
-environments, or team multi-app hosting.
-
-**❌ Skip it** if you just need one or two containers for yourself — a shell
-script or `docker run` is simpler.
-([Why not just a script?](https://sandboxd.io/what-is-sandboxd))
-
 ## Get a public URL — sandboxd Cloud
 
 Out of the box, previews live on `<ip>.sslip.io` or `localhost`: fine on your
@@ -252,6 +265,25 @@ Don't want to run the server yourself? We'll **install, configure, and manage
 sandboxd on your own box** — BYOC (your compute, your data, no lock-in). One-time
 setup + optional monthly management. **[See Managed →](https://sandboxd.io/managed)**
 
+---
+
+<h3 align="center">📣 Stay in the loop</h3>
+
+<p align="center">
+  Self-hosting is <b>MIT and free, forever</b> — <code>git clone</code> and you're done.<br/>
+  Want the <b>1.0 release + occasional product updates</b>, or a <b>managed cloud</b> so you don't run the box yourself? Two links:
+</p>
+
+<p align="center">
+  <a href="https://sandboxd.io/?news=1"><img alt="Get 1.0 + release news" src="https://img.shields.io/badge/%F0%9F%93%AC%20Get%201.0%20%2B%20release%20news-subscribe-0a0a0a?style=for-the-badge"></a>
+  &nbsp;
+  <a href="https://sandboxd.io/?waitlist=cloud"><img alt="sandboxd Cloud waitlist" src="https://img.shields.io/badge/%E2%98%81%EF%B8%8F%20sandboxd%20Cloud-join%20the%20waitlist-ff6b00?style=for-the-badge"></a>
+</p>
+
+<p align="center"><sub>No spam, one-click unsubscribe, and the cloud is <b>optional</b> — the self-hosted engine is always the full product.</sub></p>
+
+---
+
 ## Documentation
 
 Full docs live at **[sandboxd.io](https://sandboxd.io)**:
@@ -263,6 +295,10 @@ Full docs live at **[sandboxd.io](https://sandboxd.io)**:
 | [Core concepts](https://sandboxd.io/concepts) | [Base image, stacks &amp; presets](https://sandboxd.io/guides/images-stacks-presets) | [Architecture](https://sandboxd.io/reference/architecture) |
 | [Roadmap](https://sandboxd.io/roadmap) | [Presets &amp; `sandbox.yaml`](https://sandboxd.io/guides/images-stacks-presets) · [Auto-detection &amp; App Store](https://sandboxd.io/guides/runtime-and-store) · [Undo a task](https://sandboxd.io/guides/tasks) · [Production / TLS](https://sandboxd.io/guides/production-tls) · [Hardening](https://sandboxd.io/guides/hardening) · [Uninstall](https://sandboxd.io/guides/uninstall) | [`AGENTS.md`](AGENTS.md) · [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 
+In this repository: [desktop](docs/desktop.md) · [free apps](docs/free-apps.md) ·
+[agents](docs/operator-agents.md) · [the sandboxd agent](docs/sandboxd-agent.md) ·
+[model connections](docs/model-providers.md) · [agent auth](docs/agent-auth.md).
+
 Building on it from your own agent? **[`AGENTS.md`](AGENTS.md)** is a
 copy-pasteable runbook.
 
@@ -270,7 +306,7 @@ copy-pasteable runbook.
 
 - 🗺️ **Roadmap** — [what's shipped &amp; next](https://sandboxd.io/roadmap) · [public project board](https://github.com/users/tastyeffectco/projects/3)
 - 💬 **Discussions** — [ask &amp; get self-hosting help](https://github.com/tastyeffectco/sandboxd/discussions)
-- 🤝 **Contribute** — good first PRs: add a runtime preset or an App Store recipe ([`CONTRIBUTING.md`](CONTRIBUTING.md))
+- 🤝 **Contribute** — good first PRs: add a framework recipe (one YAML file in [`control-plane/internal/recipes/data`](control-plane/internal/recipes/data)) or a runtime preset ([`CONTRIBUTING.md`](CONTRIBUTING.md))
 - 🔒 **Security** — report privately per [`SECURITY.md`](SECURITY.md)
 
 > **Beta · 0.x.** Container isolation (not VMs), single-server, and API auth off

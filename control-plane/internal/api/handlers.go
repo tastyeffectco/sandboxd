@@ -27,6 +27,7 @@ import (
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/metrics"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/preset"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/runtime"
+	"github.com/tastyeffectco/sandboxd/control-plane/internal/sandboxspec"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/snapshot"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/store"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/traefik"
@@ -730,6 +731,12 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		previewPorts = ensurePort(previewPorts, webPort)
 	}
 	labels := traefik.LabelsFor(s.hosts(), req.ID, previewPorts, visibility, s.PreviewEntrypoint, s.PreviewTLS)
+	// The sandbox's own public preview URL, for the app (runtimed passes it on
+	// as EXPO_PACKAGER_PROXY_URL so Expo Go on a phone loads through the
+	// preview route). Same value sandboxspec.Build sets on a recreate.
+	if len(previewPorts) > 0 && s.PreviewDomain != "" {
+		envFlags = append(envFlags, sandboxspec.PreviewURLEnv+"="+s.previewURL(req.ID, webPort))
+	}
 	// Phase 10B — bind-mount EVERY connected provider's auth dir at
 	// /run/agent-auth/<provider> (outside the workspace). runtimed selects the
 	// right one per task by the requested agent, so an explicit agent:"claude-code"

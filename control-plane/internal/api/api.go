@@ -35,6 +35,15 @@ import (
 
 // Server bundles the collaborators the handlers need.
 type Server struct {
+	// agentCfg remembers the sandboxd address each agent's config trusts.
+	agentCfg     agentConfigs
+	agentNotes   agentNotes
+	modelTrouble modelTroubles
+	agentLocks   agentLocks
+	// assistants: each person's sandboxd agent workspace and its chosen AI.
+	assistants assistantRegistry
+	// turns are the agents' replies being written right now.
+	turns          agentTurns
 	ModelProviders *modelprovider.Service
 	Store          *store.Store
 	Docker         *docker.Client
@@ -109,6 +118,14 @@ type Server struct {
 	// pruner and per-sandbox purge never touch templates. Empty disables
 	// the /v1/snapshots endpoints (503).
 	LibraryRoot string
+
+	// AgentRoot holds each agent's state directory (<data>/agents). Empty
+	// disables agents.
+	AgentRoot string
+
+	// inner is the router behind the auth middleware; agent tools call /v1
+	// routes through it as the agent's owner.
+	inner http.Handler
 
 	// LLMTxtPath is the host file served at the public, tokenless
 	// GET /llm.txt (the API contract for integrators). Empty → 404.
@@ -301,6 +318,30 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/api-keys", s.observe("POST /v1/api-keys", s.v1CreateAPIKey))
 	mux.HandleFunc("DELETE /v1/api-keys/{id}", s.observe("DELETE /v1/api-keys/{id}", s.v1DeleteAPIKey))
 	mux.HandleFunc("POST /v1/apps", s.observe("POST /v1/apps", s.v1CreateApp))
+	mux.HandleFunc("GET /v1/agent-catalog", s.observe("GET /v1/agent-catalog", s.v1ListAgentCatalog))
+	mux.HandleFunc("GET /v1/assistant", s.observe("GET /v1/assistant", s.v1GetAssistant))
+	mux.HandleFunc("POST /v1/assistant", s.observe("POST /v1/assistant", s.v1EnsureAssistant))
+	mux.HandleFunc("GET /v1/agent-instances", s.observe("GET /v1/agent-instances", s.v1ListAgentInstances))
+	mux.HandleFunc("POST /v1/agent-instances", s.observe("POST /v1/agent-instances", s.v1CreateAgentInstance))
+	mux.HandleFunc("GET /v1/agent-instances/{id}", s.observe("GET /v1/agent-instances/{id}", s.v1GetAgentInstance))
+	mux.HandleFunc("DELETE /v1/agent-instances/{id}", s.observe("DELETE /v1/agent-instances/{id}", s.v1DeleteAgentInstance))
+	mux.HandleFunc("PATCH /v1/agent-instances/{id}", s.observe("PATCH /v1/agent-instances/{id}", s.v1UpdateAgentInstance))
+	mux.HandleFunc("POST /v1/agent-instances/{id}/start", s.observe("POST /v1/agent-instances/{id}/start", s.v1StartAgentInstance))
+	mux.HandleFunc("POST /v1/agent-instances/{id}/stop", s.observe("POST /v1/agent-instances/{id}/stop", s.v1StopAgentInstance))
+	mux.HandleFunc("POST /v1/agent-instances/{id}/chat", s.observe("POST /v1/agent-instances/{id}/chat", s.v1AgentChat))
+	mux.HandleFunc("GET /v1/agent-instances/{id}/messages", s.observe("GET /v1/agent-instances/{id}/messages", s.v1ListAgentMessages))
+	mux.HandleFunc("POST /v1/agent-instances/{id}/messages", s.observe("POST /v1/agent-instances/{id}/messages", s.v1SendAgentMessage))
+	mux.HandleFunc("POST /v1/agent-instances/{id}/messages/stop", s.observe("POST /v1/agent-instances/{id}/messages/stop", s.v1StopAgentMessage))
+	mux.HandleFunc("DELETE /v1/agent-instances/{id}/messages", s.observe("DELETE /v1/agent-instances/{id}/messages", s.v1ClearAgentMessages))
+	mux.HandleFunc("POST /v1/agent-instances/{id}/files", s.observe("POST /v1/agent-instances/{id}/files", s.v1UploadAgentFile))
+	mux.HandleFunc("GET /v1/agent-instances/{id}/files/{file}", s.observe("GET /v1/agent-instances/{id}/files/{file}", s.v1GetAgentFile))
+	// The agent's own app: pages and its WebSocket (GET), and its forms (POST).
+	mux.HandleFunc("GET /v1/agent-instances/{id}/ui/{path...}", s.observe("GET /v1/agent-instances/{id}/ui/{path...}", s.v1AgentUI))
+	mux.HandleFunc("POST /v1/agent-instances/{id}/ui/{path...}", s.observe("POST /v1/agent-instances/{id}/ui/{path...}", s.v1AgentUI))
+	// Agents' apps also save settings and remove things (Hermes's dashboard).
+	mux.HandleFunc("PUT /v1/agent-instances/{id}/ui/{path...}", s.observe("PUT /v1/agent-instances/{id}/ui/{path...}", s.v1AgentUI))
+	mux.HandleFunc("PATCH /v1/agent-instances/{id}/ui/{path...}", s.observe("PATCH /v1/agent-instances/{id}/ui/{path...}", s.v1AgentUI))
+	mux.HandleFunc("DELETE /v1/agent-instances/{id}/ui/{path...}", s.observe("DELETE /v1/agent-instances/{id}/ui/{path...}", s.v1AgentUI))
 	mux.HandleFunc("GET /v1/apps", s.observe("GET /v1/apps", s.v1ListApps))
 	mux.HandleFunc("GET /v1/apps/{id}", s.observe("GET /v1/apps/{id}", s.v1GetApp))
 	mux.HandleFunc("PATCH /v1/apps/{id}", s.observe("PATCH /v1/apps/{id}", s.v1PatchApp))
@@ -330,6 +371,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/snapshots/{id}", s.observe("GET /v1/snapshots/{id}", s.v1GetSnapshot))
 	mux.HandleFunc("DELETE /v1/snapshots/{id}", s.observe("DELETE /v1/snapshots/{id}", s.v1DeleteSnapshot))
 
+	s.inner = mux
 	return mux
 }
 

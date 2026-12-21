@@ -338,6 +338,10 @@ func main() {
 			IdleThresholdSeconds: persisted.IdleThresholdSeconds,
 			KeepaliveMaxSeconds:  persisted.KeepaliveMaxSeconds,
 			DefaultModels:        persisted.AgentDefaultModels,
+			TimeZone:             persisted.AgentTimeZone,
+			DefaultAI: instancecfg.DefaultAI{
+				Agent: persisted.AgentDefaultAI.Agent, Provider: persisted.AgentDefaultAI.Provider, Model: persisted.AgentDefaultAI.Model,
+			},
 		})
 		log.Info("instance settings: loaded persisted lifecycle tunables + agent default models")
 	}
@@ -431,9 +435,10 @@ func main() {
 		os.Exit(1)
 	}
 	agentProxyURL := envDefault("SANDBOXD_AGENT_PROXY_URL", "http://sandboxd:9100")
+	var proxyMux *http.ServeMux // agents are mounted on it once the API server exists
 	if proxy := authproxy.New(agentAuth, log.With("component", "authproxy")); proxy != nil && agentProxyURL != "" {
 		proxyAddr := envDefault("SANDBOXD_AGENT_PROXY_ADDR", "0.0.0.0:9100")
-		proxyMux := http.NewServeMux()
+		proxyMux = http.NewServeMux()
 		proxyMux.Handle("/providers/", modelProviders)
 		proxyMux.Handle("/", proxy)
 		go func() {
@@ -506,23 +511,28 @@ func main() {
 	// new agent/model support. Lossless: everything durable is in the workspace
 	// bind mount, and the container rootfs is read-only by construction.
 	wakeHandler.Image = image
+	specEnv := sandboxspec.Env{
+		Image:             image,
+		Network:           network,
+		Userns:            userns,
+		Runtime:           sbxRuntime,
+		DNSResolvConf:     dnsResolvConf,
+		PreviewDomain:     domain,
+		PreviewHostStyle:  hosts.Style,
+		PreviewHostTag:    hosts.Tag,
+		PreviewEntrypoint: previewEntrypoint,
+		PreviewTLS:        previewTLS,
+		PreviewURLScheme:  previewURLScheme,
+		PublicHTTPPort:    publicHTTPPort,
+		AgentProxyURL:     agentProxyURL,
+		OpencodeModel:     envDefault("SANDBOXD_OPENCODE_MODEL", ""),
+		OpencodeZenPath:   envDefault("SANDBOXD_OPENCODE_ZEN_PATH", ""),
+	}
+	wakeHandler.PreviewURL = func(sb *store.Sandbox) string { return sandboxspec.PreviewURL(sb, specEnv) }
 	wakeHandler.Recreate = func(ctx context.Context, sb *store.Sandbox) error {
-		spec := sandboxspec.Build(sb, sandboxspec.Env{
-			Image:             image,
-			Network:           network,
-			Userns:            userns,
-			Runtime:           sbxRuntime,
-			DNSResolvConf:     dnsResolvConf,
-			PreviewDomain:     domain,
-			PreviewHostStyle:  hosts.Style,
-			PreviewHostTag:    hosts.Tag,
-			PreviewEntrypoint: previewEntrypoint,
-			PreviewTLS:        previewTLS,
-			AgentProxyURL:     agentProxyURL,
-			OpencodeModel:     envDefault("SANDBOXD_OPENCODE_MODEL", ""),
-			OpencodeZenPath:   envDefault("SANDBOXD_OPENCODE_ZEN_PATH", ""),
-			RuntimePreset:     runtimePresetForSandbox(ctx, st, sb),
-		})
+		e := specEnv
+		e.RuntimePreset = runtimePresetForSandbox(ctx, st, sb)
+		spec := sandboxspec.Build(sb, e)
 		// Remove any existing container first so the name is free; ignore a
 		// not-found (the common case) and let Run surface a real failure.
 		if err := dockerClient.Remove(ctx, spec.Name); err != nil && err != docker.ErrNotFound {
@@ -578,6 +588,7 @@ func main() {
 		ForwardAuthDenyMode: denyMode,
 		TemplatesDir:        envDefault("SANDBOXD_TEMPLATES_DIR", templatesRoot),
 		LibraryRoot:         envDefault("SANDBOXD_LIBRARY_DIR", libraryRoot),
+		AgentRoot:           filepath.Join(dataDir, "agents"),
 		LLMTxtPath:          envDefault("SANDBOXD_LLM_TXT_PATH", legacyAware("/etc/sandboxd/llm.txt", legacyEtcDir+"/llm.txt")),
 		Instance: api.InstanceInfo{
 			Version:              version,
@@ -619,6 +630,13 @@ func main() {
 	// the browser preview path and stays unauthenticated; a private
 	// sandbox's stopped-wake is gated inside the wake handler itself.
 	apiMux := authMw.Wrap(server.Handler())
+	// Agents reach their model and sandboxd's app tools on the proxy port,
+	// authenticated by their own agent secret.
+	if proxyMux != nil {
+		proxyMux.Handle("/agents/", server.AgentProxy())
+		// The person's sandboxd agent reaches its tools here too, from its workspace.
+		proxyMux.Handle("/assistant/", server.AgentProxy())
+	}
 	root := hostDispatch(wakeHandler, apiMux, log)
 	root = logging.Middleware(log, root)
 
@@ -632,6 +650,9 @@ func main() {
 	// --- Phase 5 background goroutines ---------------------------------
 	gctx, gcancel := context.WithCancel(context.Background())
 	defer gcancel()
+
+	// Agents made by an older sandboxd are brought up to date.
+	go server.RefreshAgents(gctx)
 
 	// --- Anonymous telemetry + update check (internal/telemetry) -------
 	// Keep the release-checker cache warm regardless of the telemetry opt-out:

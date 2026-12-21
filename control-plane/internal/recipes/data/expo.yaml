@@ -1,0 +1,22 @@
+id: expo
+display_name: Expo (React Native)
+preset: expo
+detect:
+  deps: [expo]
+  config_files: [app.config.js, app.config.ts]
+suggested_manifest: |
+  version: 1
+  web:
+    command: "[ -x node_modules/.bin/expo ] || pnpm install; EXPO_NO_TELEMETRY=1 pnpm exec expo start --web --port 3000"
+    port: 3000
+    health_path: "/"
+  build:
+    command: "pnpm exec expo export --platform web --output-dir /tmp/expo-check"
+config_snippets:
+  - file: ".npmrc"
+    note: "Add node-linker=hoisted if Metro cannot find a module: it needs a flat node_modules, like npm makes."
+notes:
+  - "The web preview needs react-native-web and react-dom (npx expo install react-native-web react-dom)."
+  - "The same port serves Expo Go: phones open the app through the preview link (sandboxd sets EXPO_PACKAGER_PROXY_URL)."
+  - "Only packages included in Expo Go work on a phone; custom native code needs a development build, which sandboxd does not make."
+tags: [node, mobile]

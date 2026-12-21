@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import App from './App'
 import type { DesktopConnection, DesktopState } from './desktop'
 import { Icon } from './design/Icon'
+import { Bot } from './design/Bot'
 import { Btn, Input } from './design/kit'
 import { Dialog } from './design/Dialog'
 import { confirmLeaveWorkspace } from './unsavedChanges'
@@ -73,7 +74,7 @@ export default function DesktopHost() {
     <div className={`desktop-client platform-${state?.platform || 'unknown'}`}>
       <header className="desktop-titlebar">
         <span className="desktop-wordmark">
-          <Icon name="box" size={16} /> sandboxd <small>STUDIO</small>
+          <Bot who="sandboxd" size={20} still /> sandboxd
         </span>
         {selected && (
           <button className="desktop-engine-pill" onClick={() => setConnections(true)} title={selected.url}>
@@ -125,41 +126,40 @@ export default function DesktopHost() {
         ) : (
           <div className="desktop-welcome">
             <aside className="desktop-welcome-story">
-              <div className="desktop-app-mark">
-                <Icon name="box" size={36} />
+              <div className="welcome-crew" aria-hidden="true">
+                <Bot who="hermes" size={64} className="crew-l1" />
+                <Bot who="sandboxd" size={124} mood="happy" className="crew-lead" />
+                <Bot who="opencode" size={64} className="crew-r1" />
+                <span className="crew-floor" />
               </div>
-              <span className="eyebrow">A LITTLE SPACE. BIG POSSIBILITIES.</span>
+              <span className="eyebrow">Welcome to sandboxd</span>
               <h1>
-                Your ideas,
-                <br />
-                at home.
+                Meet your <span className="sbx-grad-text">AI crew.</span>
               </h1>
               <p>
-                Build with your coding agent. Shape every detail. Keep your work on infrastructure you
-                control.
+                Ask in your own words. Your crew builds the apps you need and runs agents that keep working for
+                you, privately on this computer.
               </p>
               <div className="desktop-feature-list">
                 <span>
                   <Icon name="spark" />
-                  Start with a prompt
+                  Ask for an app or an agent, no code needed
                 </span>
                 <span>
                   <Icon name="monitor" />
-                  See your ideas take shape
+                  Apps ready to use, agents that work around the clock
                 </span>
                 <span>
                   <Icon name="lock" />
-                  Your engine. Your workspace.
+                  Free, open source, yours
                 </span>
               </div>
-              <small>Open source · Made for your desktop</small>
             </aside>
             <main className="desktop-connect-page">
-              <div className="eyebrow">WELCOME TO SANDBOXD</div>
               {state.platform === 'win32' ? (
                 <>
-                  <h2>Let’s set up your studio.</h2>
-                  <p>Your apps and AI agent run privately on this computer.</p>
+                  <h2>Let’s get your crew ready.</h2>
+                  <p>Everything runs privately on this computer.</p>
                 </>
               ) : (
                 <>
@@ -173,7 +173,7 @@ export default function DesktopHost() {
                   <strong>New to sandboxd?</strong>
                   <p>
                     {state.platform === 'win32'
-                      ? 'Choose Install & open workspace to set up an engine on this computer. No terminal needed.'
+                      ? 'Choose Install & start to set up sandboxd on this computer. No terminal needed.'
                       : 'The engine runs your apps and agents. Connect an existing engine, or follow the local setup guide.'}
                   </p>
                   <button
@@ -198,9 +198,21 @@ export default function DesktopHost() {
             <span className={`engine-status ${online && selected ? 'online' : ''}`} />
             {selected
               ? `${selected.name} · ${online ? 'Connected' : 'Offline'}`
-              : 'Choose an engine to begin'}
+              : 'Not set up yet'}
           </span>
           <span>
+            {online && selected && bridge?.openInBrowser && (
+              <>
+                <button
+                  className="desktop-statusbar-link"
+                  onClick={() => void bridge.openInBrowser?.()}
+                  data-testid="open-in-browser"
+                >
+                  Open in browser
+                </button>
+                <i />
+              </>
+            )}
             {state.platform === 'darwin' ? '⌘' : 'Ctrl'} K · Quick search <i /> Desktop {state.version}
           </span>
         </footer>
@@ -327,9 +339,23 @@ function ConnectionForm({
   )
   const setup = state.platform === 'win32' && (
     <section className="desktop-local-setup" aria-label="Local engine setup">
+      <Bot
+        who="sandboxd"
+        size={56}
+        mood={
+          working
+            ? 'working'
+            : state.localEngine?.phase === 'error'
+              ? 'error'
+              : state.localEngine?.installed
+                ? 'happy'
+                : 'idle'
+        }
+        className="setup-bot"
+      />
       <strong>
         {state.localEngine?.installed
-          ? 'Your engine on this computer'
+          ? 'sandboxd is set up on this computer'
           : 'Everything you need, installed for you.'}
       </strong>
       <p>
@@ -337,8 +363,8 @@ function ConnectionForm({
         account or subscription needed.
       </p>
       <p className="field-help">
-        The first setup downloads a few GB and takes 15–30 minutes. Windows may ask for permission or a
-        restart.
+        The first setup downloads a few GB: usually 5 to 15 minutes, longer on a slow connection. Windows
+        may ask for permission or a restart.
       </p>
       {state.localEngine?.message && (
         <p
@@ -348,6 +374,7 @@ function ConnectionForm({
           {state.localEngine.message}
         </p>
       )}
+      {working && <div className="setup-meter" aria-hidden="true" />}
       <Btn
         variant="primary"
         disabled={working}
@@ -355,14 +382,14 @@ function ConnectionForm({
         data-testid="desktop-install-engine"
       >
         {working
-          ? 'Setting up your engine…'
+          ? 'Setting things up…'
           : state.localEngine?.phase === 'restart'
             ? 'Continue setup'
             : state.localEngine?.phase === 'error'
               ? 'Retry setup'
               : state.localEngine?.installed
-                ? 'Start & open workspace'
-                : 'Install & open workspace'}
+                ? 'Start sandboxd'
+                : 'Install & start'}
         {!working && <Icon name="arrow" size={16} />}
       </Btn>
       <small>
@@ -473,7 +500,7 @@ function ConnectionForm({
       <div className="desktop-connection-form">
         {setup}
         <details className="desktop-advanced" open={state.connections.length > 0 || mode === 'remote'}>
-          <summary>I already have an engine</summary>
+          <summary>Use sandboxd on another computer or server</summary>
           {modes}
           {form}
           {recent}

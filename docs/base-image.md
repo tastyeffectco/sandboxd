@@ -15,7 +15,7 @@ meets the contract below.
 
 Set **`SANDBOXD_IMAGE`** to any compatible image; every sandbox on the instance
 uses it (it's also the seed image). The current value is shown read-only in the
-console **Settings → Runtime** (`base_image`). There is no per-app image selection
+console **Settings → Instance** (**Base image**). There is no per-app image selection
 in v0.3 (see Roadmap) — **`SANDBOXD_IMAGE` is read once at startup**, so after
 changing it you must **recreate the control-plane stack** for it to take effect
 (it also becomes the snapshot seed image). A stray `image` field in a create body
@@ -46,7 +46,7 @@ A compatible image **must**:
    without a writable rootfs assumption. **No `--privileged`, no Docker socket, no
    extra capabilities.**
 7. **Must provide the toolchains the presets you use require** — e.g. `node` +
-   `pnpm` for `react-vite` / `nextjs` / `node-express`, and `python3` + `venv` for
+   `pnpm` for `react-vite` / `nextjs` / `expo` / `node-express`, and `python3` + `venv` for
    `fastapi`. (Presets install their dependencies at runtime, but the interpreter/
    package manager must already be present.)
 8. **Toolchains must be on the login PATH.** runtimed runs app/web/worker commands

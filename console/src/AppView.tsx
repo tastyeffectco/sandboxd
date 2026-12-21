@@ -14,16 +14,23 @@ import { c, font, mono, Card, H, Btn, Pill, StatusPill, Input } from './design/k
 import { AgentChat } from './AgentChat'
 import { BuildIntent } from './AgentPicker'
 import { Icon } from './design/Icon'
+import { Bot } from './design/Bot'
+import { Avatar } from './design/Avatar'
+import { ProjectIcon } from './design/ProjectIcon'
+import { EditLook } from './EditLook'
+import { catalogIdOf } from './catalog'
 import { Dialog } from './design/Dialog'
 import { useUnsavedChanges } from './unsavedChanges'
 import { VersionsPanel } from './VersionsPanel'
 import { SecretsPanel } from './SecretsPanel'
 import { DeployModal } from './DeployModal'
 import { slugKey, splitInline } from './brain'
+import { EXPO_PRESET } from './expoGo'
 
 // Code-split the CodeMirror editor: it's the app's heaviest dependency and only
 // needed on the Files tab, so it loads on demand rather than in the main bundle.
 const CodeEditor = lazy(() => import('./CodeEditor').then((m) => ({ default: m.CodeEditor })))
+const OpenOnPhone = lazy(() => import('./ExpoPhone').then((m) => ({ default: m.OpenOnPhone })))
 const SandboxTerminal = lazy(() => import('./Terminal').then((m) => ({ default: m.SandboxTerminal })))
 
 const TABS = [
@@ -104,7 +111,13 @@ export function AppView({
   consumeBuild,
   chatDraft,
   saveChatDraft,
+  assistant,
+  reloadApps,
 }: {
+  // The person's sandboxd agent: only the chat, no workspace tools.
+  assistant?: boolean
+  // The sandboxd agent made an app: refresh the project list.
+  reloadApps?: () => void
   chatDraft?: BuildIntent
   saveChatDraft?: (draft: BuildIntent) => void
   initialBuild?: BuildIntent
@@ -186,7 +199,7 @@ export function AppView({
         insp.suggestions.find((s) => s.preset === insp.default_suggestion && s.suggested_manifest) ||
         insp.suggestions.find((s) => s.suggested_manifest && (opts.auto ? s.confidence === 'high' : true))
       if (!pick?.suggested_manifest) {
-        if (!opts.auto) onError('No runtime could be confidently detected — add a sandbox.yaml manually')
+        if (!opts.auto) onError('sandboxd couldn’t tell how to start this app. Add a sandbox.yaml that says how to run it.')
         return false
       }
       await api.putWorkspaceFile(sandboxId, 'sandbox.yaml', pick.suggested_manifest)
@@ -194,7 +207,7 @@ export function AppView({
       await api.stopSandbox(sandboxId).catch(() => undefined)
       await api.startSandbox(sandboxId)
       setApplied({ preset: pick.preset })
-      toast(`Detected ${pick.preset} — applied runtime`)
+      toast(`Detected ${pick.preset}. The app now starts with the right settings.`)
       await refresh()
       return true
     },
@@ -213,6 +226,23 @@ export function AppView({
       })
       .finally(() => setPreparing(false))
   }, [app?.git, sb, applyRuntime])
+
+  // Opening a sleeping app wakes it: people expect to see their app, not a
+  // button. Decided once, on the first status seen in this visit; the header
+  // Wake up button stays as a retry.
+  const wokenRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (assistant || !sb || wokenRef.current === sb.id) return
+    // Only an app that was asleep when opened; never undo a Stop made here.
+    wokenRef.current = sb.id
+    if (sb.status !== 'stopped') return
+    api
+      .startSandbox(sb.id)
+      .then(() => refresh())
+      .catch(() => {
+        /* the Wake up button remains */
+      })
+  }, [assistant, sb, refresh])
 
   const undoRuntime = useCallback(async () => {
     if (!sb) return
@@ -262,23 +292,34 @@ export function AppView({
   return (
     <div className="app-workspace">
       <header className="workspace-header">
-        <button className="icon-button workspace-back" onClick={goApps} aria-label="Back to projects">
-          <Icon name="grid" />
-        </button>
-        <button className="workspace-title" onClick={() => setRename(app.name)} title="Rename app">
-          <h1>{app.name}</h1>
-          <Icon name="chevron" size={14} />
-        </button>
-        <StatusPill status={sb?.status || 'not started'} />
-        <div className="workspace-actions">
+        {!assistant && (
+          <button className="icon-button workspace-back" onClick={goApps} aria-label="Back to projects">
+            <Icon name="grid" />
+          </button>
+        )}
+        {assistant ? (
+          <div className="workspace-title">
+            <Bot who="sandboxd" size={30} />
+            <h1>sandboxd</h1>
+            <span className="assistant-sub">Builds web, phone and computer apps, installs free apps and runs your agents</span>
+          </div>
+        ) : (
+          <button className="workspace-title" onClick={() => setRename(app.name)} title="Rename & icon">
+            <ProjectIcon name={app.name} tags={app.tags} logo={catalogIdOf(app.tags)} size={30} still />
+            <h1>{app.name}</h1>
+            <Icon name="chevron" size={14} />
+          </button>
+        )}
+        {!assistant && <StatusPill status={sb?.status || 'not started'} />}
+        <div className="workspace-actions" hidden={assistant}>
           {!sb && (
             <Btn variant="primary" disabled={busy} onClick={() => act(() => api.createAppSandbox(appId))}>
-              Create workspace
+              Set up app
             </Btn>
           )}
           {sb && status === 'stopped' && (
             <Btn variant="primary" disabled={busy} onClick={() => act(() => api.startSandbox(sb.id))}>
-              Start workspace
+              Wake up
             </Btn>
           )}
           {previewURL && status === 'running' && (
@@ -418,9 +459,12 @@ export function AppView({
           Workspace
         </button>
       </div>
-      <div className={`workspace-layout mobile-${mobilePane}`}>
+      <div className={`workspace-layout mobile-${mobilePane}${assistant ? ' assistant-layout' : ''}`}>
         <div className="workspace-chat">
           <AgentChat
+            assistant={assistant}
+            onOpenApp={assistant && onOpenApp ? (id) => onOpenApp(id) : undefined}
+            onAppsChanged={reloadApps}
             draft={chatDraft}
             saveDraft={saveChatDraft}
             sb={sb}
@@ -433,7 +477,7 @@ export function AppView({
             ready={!preparing && (!app.git || autoRef.current === sb?.id)}
           />
         </div>
-        <div className="workspace-stage">
+        <div className="workspace-stage" hidden={assistant}>
           <nav className="workspace-tabs" aria-label="Project tools">
             {primary.map((t) => (
               <button
@@ -480,7 +524,7 @@ export function AppView({
             </details>
           </nav>
           <div className={`workspace-content content-${tabName}`}>
-            {tabName === 'overview' && <PreviewPane sb={sb} reloadKey={previewKey} />}
+            {tabName === 'overview' && <PreviewPane sb={sb} reloadKey={previewKey} name={app?.name} preset={app?.runtime_preset} />}
             {tabName === 'runtime' && (
               <div className="runtime-panels">
                 <ProcessesCard
@@ -549,37 +593,16 @@ export function AppView({
         </div>
       </div>
       {rename !== null && (
-        <Dialog title="Rename project" close={() => !busy && setRename(null)}>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (rename.trim())
-                void act(async () => {
-                  setApp(await api.updateApp(appId, { name: rename.trim() }))
-                  setRename(null)
-                }, 'Project renamed')
-            }}
-          >
-            <label className="form-field">
-              Project name
-              <Input
-                autoFocus
-                required
-                maxLength={80}
-                value={rename}
-                onChange={(e) => setRename(e.target.value)}
-              />
-            </label>
-            <div className="dialog-actions">
-              <Btn onClick={() => setRename(null)} type="button">
-                Cancel
-              </Btn>
-              <Btn type="submit" variant="primary" disabled={busy}>
-                Save name
-              </Btn>
-            </div>
-          </form>
-        </Dialog>
+        <EditLook
+          app={app}
+          onClose={() => setRename(null)}
+          onError={onError}
+          onSaved={(next) => {
+            setApp(next)
+            reloadApps?.()
+            toast('Saved')
+          }}
+        />
       )}
       {deleting && (
         <Dialog title="Delete this project?" close={() => !busy && setDeleting(false)}>
@@ -612,8 +635,25 @@ export function AppView({
   )
 }
 
-export function PreviewPane({ sb, reloadKey = 0 }: { sb: Sandbox | null; reloadKey?: number }) {
-  const [size, setSize] = useState<'desktop' | 'mobile'>('desktop')
+export function PreviewPane({
+  sb,
+  reloadKey = 0,
+  name = 'app',
+  preset,
+}: {
+  sb: Sandbox | null
+  reloadKey?: number
+  // The project's name picks its bot.
+  name?: string
+  // runtime_preset: a mobile (Expo) app previews in a phone frame.
+  preset?: string
+}) {
+  const mobileApp = preset === EXPO_PRESET
+  const [size, setSize] = useState<'desktop' | 'mobile'>(mobileApp ? 'mobile' : 'desktop')
+  const [phoneOpen, setPhoneOpen] = useState(false)
+  useEffect(() => {
+    if (mobileApp) setSize('mobile')
+  }, [mobileApp])
   const [nonce, setNonce] = useState(0)
   const [blocked, setBlocked] = useState(false)
   const url = sb?.preview?.url
@@ -667,6 +707,12 @@ export function PreviewPane({ sb, reloadKey = 0 }: { sb: Sandbox | null; reloadK
             <Icon name="phone" size={16} />
           </button>
         </div>
+        {mobileApp && url && (
+          <Btn sm onClick={() => setPhoneOpen(true)} data-testid="open-on-phone">
+            <Icon name="phone" size={14} />
+            Open on your phone
+          </Btn>
+        )}
         {url && (
           <a
             className="icon-button"
@@ -679,7 +725,12 @@ export function PreviewPane({ sb, reloadKey = 0 }: { sb: Sandbox | null; reloadK
           </a>
         )}
       </div>
-      <div className={`preview-canvas preview-${size}`}>
+      {phoneOpen && url && (
+        <Suspense fallback={null}>
+          <OpenOnPhone previewURL={url} close={() => setPhoneOpen(false)} />
+        </Suspense>
+      )}
+      <div className={`preview-canvas preview-${size}${mobileApp ? ' preview-expo' : ''}`}>
         {ready && !blocked ? (
           <iframe key={`${url}-${nonce}-${reloadKey}`} title="App preview" src={url} data-testid="preview" />
         ) : (
@@ -690,7 +741,15 @@ export function PreviewPane({ sb, reloadKey = 0 }: { sb: Sandbox | null; reloadK
             }
           >
             <span className="preview-placeholder-icon">
-              <Icon name={blocked ? 'external' : 'monitor'} size={32} />
+              {blocked ? (
+                <Icon name="external" size={32} />
+              ) : (
+                <Bot
+                  who={name}
+                  size={96}
+                  mood={!sb ? 'happy' : sb.status !== 'running' ? 'sleeping' : sb.preview?.status === 'none' ? 'idle' : 'working'}
+                />
+              )}
             </span>
             <h2>
               {blocked
@@ -698,7 +757,7 @@ export function PreviewPane({ sb, reloadKey = 0 }: { sb: Sandbox | null; reloadK
                 : !sb
                   ? 'Your canvas is waiting'
                   : sb.status !== 'running'
-                    ? 'Your workspace is resting'
+                    ? 'Waking your app…'
                     : sb.preview?.status === 'none'
                       ? 'Running behind the scenes'
                       : 'Bringing your app to life'}
@@ -707,9 +766,9 @@ export function PreviewPane({ sb, reloadKey = 0 }: { sb: Sandbox | null; reloadK
               {blocked
                 ? 'The app is running, but this browser could not reach the inline preview.'
                 : !sb
-                  ? 'Create a workspace, then tell your agent what you want to build.'
+                  ? 'Tell your agent what you want to build.'
                   : sb.status !== 'running'
-                    ? 'Start the workspace to continue where you left off.'
+                    ? 'It was asleep to save energy on this computer. It will be back in a moment.'
                     : sb.preview?.status === 'none'
                       ? 'This project has no web preview. Check its processes in Runtime.'
                       : 'The preview appears here as soon as your app is ready.'}
@@ -1255,13 +1314,13 @@ function ProcessesCard({
             ref={logRef}
             data-testid="process-log-output"
             style={{
-              background: '#0a0a0a',
+              background: 'var(--bg-2)',
               border: `1px solid ${c.border2}`,
-              borderRadius: 7,
+              borderRadius: 12,
               padding: '10px 12px',
               ...mono,
               fontSize: 11.5,
-              color: '#d4d4d8',
+              color: 'var(--fg-2)',
               lineHeight: 1.6,
               maxHeight: 260,
               overflow: 'auto',
@@ -1349,7 +1408,7 @@ function RuntimeCard({
             sm
             variant="primary"
             disabled={!canApply}
-            title={canApply ? '' : 'Start the sandbox first'}
+            title={canApply ? '' : 'Start the workspace first'}
             onClick={onApplyRuntime}
             data-testid="apply-runtime"
             style={{ marginLeft: 'auto' }}
@@ -1848,7 +1907,7 @@ function GitTab({
       <Card style={{ padding: 16, color: c.muted2, fontSize: 13 }}>
         {st.reason === 'not_a_git_repo'
           ? 'This app is not a Git repository.'
-          : 'Git is unavailable — start the sandbox.'}
+          : 'Start the workspace to see its history and changes.'}
       </Card>
     )
 

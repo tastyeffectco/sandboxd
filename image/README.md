@@ -23,7 +23,7 @@ image/
 │   ├── pip.conf         #   pip registry + cache-dir
 │   └── profile.d/sandbox-env.sh   # PNPM_HOME + cache env + PATH
 ├── skel/                # the canonical /home/sandbox skeleton (seeded once)
-├── templates/           # runtime starter templates (react, nextjs, node-express, fastapi, worker)
+├── templates/           # runtime starter templates (react, nextjs, expo, node-express, fastapi, worker)
 ├── php/Dockerfile       # optional PHP variant image
 ├── ruby/Dockerfile      # optional Ruby variant image
 └── HOME_LAYOUT.md       # the in-sandbox home contract — read this first

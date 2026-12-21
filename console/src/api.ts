@@ -52,7 +52,14 @@ export interface Settings {
   runtime: { storage_mode: string; base_image: string }
   lifecycle: { idle_reap_enabled: boolean; idle_threshold_seconds: number; keepalive_max_seconds: number }
   egress: { mode: string }
-  agents: { providers: string[]; system_prompt?: string; default_models: Record<string, string> }
+  agents: {
+    providers: string[]
+    system_prompt?: string
+    default_models: Record<string, string>
+    time_zone?: string
+    // The AI new chats start with (Settings → AI). agent '' is the free AI.
+    default_ai?: { agent: string; provider?: string; model?: string }
+  }
   presets: Preset[]
   capabilities: Record<string, boolean>
   editable?: string[] // field paths the client may PATCH (e.g. lifecycle.*)
@@ -80,7 +87,11 @@ export interface SettingsPatch {
     keepalive_max_seconds?: number
   }
   // Per-agent default model id (merges; empty value clears one).
-  agents?: { default_models?: Record<string, string> }
+  agents?: {
+    default_models?: Record<string, string>
+    time_zone?: string
+    default_ai?: { agent: string; provider?: string; model?: string }
+  }
 }
 
 // Advisory runtime detection (GET /v1/apps/{id}/runtime-inspect). Suggestions
@@ -148,6 +159,16 @@ export interface TaskSummary {
   checkpoint_id?: string
   can_revert: boolean
   created_at?: string
+  run_settings?: RunSettings
+}
+
+// How a task's change to the app's start settings (sandbox.yaml) was handled.
+// message is plain language for the user.
+export interface RunSettings {
+  status: 'applied' | 'next_start' | 'kept_previous'
+  message: string
+  web_command?: string
+  preview_ready?: boolean
 }
 
 // Workspace file entry (GET /v1/sandboxes/{id}/files). Paths are relative to the
@@ -302,6 +323,10 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
     headers: body !== undefined ? { 'content-type': 'application/json' } : undefined,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   })
+  return answer<T>(res)
+}
+
+async function answer<T>(res: Response): Promise<T> {
   if (!res.ok) {
     if (res.status === 401 && onUnauthorized) onUnauthorized()
     let message = `${res.status} ${res.statusText}`
@@ -346,7 +371,104 @@ export interface ModelProvider extends Omit<ModelProviderInput, 'api_key'> {
   has_api_key: boolean
 }
 
+// Agents: operator agents such as Hermes, run by sandboxd as their own workloads.
+export interface AgentCatalogEntry {
+  id: string
+  label: string
+  description: string
+  download: string
+  memory: string
+  telegram: boolean
+  /** It leans on many tools at once: suggest the strongest model connected. */
+  strong_model?: boolean
+  ui_label?: string
+  chat?: boolean
+}
+export interface AgentInstance {
+  id: string
+  package: string
+  name: string
+  connection_id: string
+  model: string
+  status: 'running' | 'starting' | 'stopped' | 'missing'
+  telegram: boolean
+  apps_today: number
+  apps_per_day: number
+  created_at: string
+  /** The agent's own app (e.g. OpenClaw's Control panel), when it has one. */
+  ui_label?: string
+  /** sandboxd's chat can talk to it; otherwise it is used in its own app. */
+  chat?: boolean
+  /** Its own app is a full chat: open there first, sandboxd's chat second. */
+  app_first?: boolean
+}
+// One conversation per agent, kept by the engine like a chat app: replies keep
+// going when the window closes. Every agent's stream becomes the same shape.
+export type AgentStep = { id: string; tool: string; label?: string; status: 'running' | 'done' | 'failed' }
+export interface AgentMessageRow {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  thinking?: string
+  steps: AgentStep[]
+  state: 'working' | 'done' | 'stopped' | 'error'
+  error?: string
+  channel: string
+  created_at: string
+  attachments?: AgentAttachment[]
+}
+/** A file the person attached in an agent's chat. */
+export interface AgentAttachment {
+  id: string
+  name: string
+  type: string
+  size: number
+}
+
+export interface AgentInstanceInput {
+  package: string
+  // Shown in the sidebar; defaults to the agent's label.
+  name?: string
+  connection_id: string
+  model?: string
+  telegram_bot_token?: string
+  telegram_allowed_users?: string
+}
+
 export const api = {
+  listAgentCatalogEntrys: () =>
+    req<{ packages: AgentCatalogEntry[] }>('GET', '/v1/agent-catalog').then((r) => r.packages || []),
+  listAgentInstances: () => req<{ agents: AgentInstance[] }>('GET', '/v1/agent-instances').then((r) => r.agents || []),
+  createAgentInstance: (input: AgentInstanceInput) =>
+    req<{ agent: AgentInstance; warning?: string }>('POST', '/v1/agent-instances', input),
+  startAgentInstance: (id: string) => req<AgentInstance>('POST', `/v1/agent-instances/${encodeURIComponent(id)}/start`),
+  stopAgentInstance: (id: string) => req<AgentInstance>('POST', `/v1/agent-instances/${encodeURIComponent(id)}/stop`),
+  deleteAgentInstance: (id: string) => req<void>('DELETE', `/v1/agent-instances/${encodeURIComponent(id)}`),
+  renameAgent: (id: string, name: string) =>
+    req<AgentInstance>('PATCH', `/v1/agent-instances/${encodeURIComponent(id)}`, { name }),
+  setAgentModel: (id: string, connection_id: string, model?: string) =>
+    req<AgentInstance>('PATCH', `/v1/agent-instances/${encodeURIComponent(id)}`, { connection_id, model }),
+  listAgentMessages: (id: string) =>
+    req<{ messages: AgentMessageRow[]; working: boolean }>('GET', `/v1/agent-instances/${encodeURIComponent(id)}/messages`),
+  sendAgentMessage: (id: string, content: string, attachments: string[] = []) =>
+    req<{ messages: AgentMessageRow[] }>('POST', `/v1/agent-instances/${encodeURIComponent(id)}/messages`, {
+      content,
+      attachments,
+    }),
+  uploadAgentFile: async (id: string, file: Blob, name: string) =>
+    answer<AgentAttachment>(
+      await fetch(`/v1/agent-instances/${encodeURIComponent(id)}/files?name=${encodeURIComponent(name)}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/octet-stream' },
+        body: file,
+      }),
+    ),
+  agentFileUrl: (id: string, fileId: string) =>
+    `/v1/agent-instances/${encodeURIComponent(id)}/files/${encodeURIComponent(fileId)}`,
+  stopAgentMessage: (id: string) => req<void>('POST', `/v1/agent-instances/${encodeURIComponent(id)}/messages/stop`),
+  clearAgentMessages: (id: string) => req<void>('DELETE', `/v1/agent-instances/${encodeURIComponent(id)}/messages`),
+  chatWithAgent: (id: string, messages: { role: 'user' | 'assistant'; content: string }[]) =>
+    req<{ reply: string }>('POST', `/v1/agent-instances/${encodeURIComponent(id)}/chat`, { messages }),
   listModelProviders: () =>
     req<{ providers: ModelProvider[] }>('GET', '/v1/model-providers').then((r) => r.providers || []),
   saveModelProvider: (id: string | undefined, input: ModelProviderInput) =>
@@ -475,6 +597,26 @@ export const api = {
     }
     return { hub, spokes }
   },
+  // A file the person attached in a project chat, written as-is (binary
+  // safe, up to 25 MB) under the app folder.
+  putWorkspaceBlob: async (sandboxId: string, path: string, file: Blob): Promise<void> => {
+    const res = await fetch(`/v1/sandboxes/${sandboxId}/files?path=${encodeURIComponent(path)}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: file,
+    })
+    if (!res.ok) {
+      if (res.status === 401 && onUnauthorized) onUnauthorized()
+      let message = `${res.status} ${res.statusText}`
+      try {
+        const e = await res.json()
+        if (e?.error?.message) message = e.error.message
+      } catch {
+        /* not JSON */
+      }
+      throw new Error(message)
+    }
+  },
   putWorkspaceFile: async (sandboxId: string, path: string, content: string): Promise<void> => {
     const res = await fetch(`/v1/sandboxes/${sandboxId}/files?path=${encodeURIComponent(path)}`, {
       method: 'PUT',
@@ -523,6 +665,8 @@ export const api = {
   // Full delete: the app AND everything it owns (sandbox container, workspace
   // image, snapshots, and all app rows). Irreversible.
   deleteApp: (id: string) => req<unknown>('DELETE', `/v1/apps/${id}`),
+  // The person's sandboxd agent: made on first use; each call refreshes its tool settings.
+  ensureAssistant: () => req<{ app_id: string }>('POST', '/v1/assistant'),
   createAppSandbox: (id: string, body: { template?: string; runtime_preset?: string } = {}) =>
     req<Sandbox>('POST', `/v1/apps/${id}/sandbox`, body),
 

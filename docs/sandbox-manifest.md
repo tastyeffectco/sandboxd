@@ -6,7 +6,9 @@ sandboxd works beyond the default Vite/React app. The coding agent can write or
 edit it like any workspace file.
 
 **No manifest = the built-in defaults** (a Vite/React web app on port 3000), so
-existing apps keep working unchanged. runtimed reads the manifest on (re)start.
+existing apps keep working unchanged. runtimed reads the manifest on (re)start,
+and again after every coding task and every Restore (see "Changes made during a
+task").
 
 > **`sandbox.yaml` is NOT Docker Compose.** It declares **one** previewed web
 > process (`web:`) and optional background `workers:` — there are no `services:`,
@@ -18,9 +20,10 @@ existing apps keep working unchanged. runtimed reads the manifest on (re)start.
 > for NiceGUI/Chainlit socket.io, Sanic native WS, Streamlit, Jupyter kernels,
 > Gradio SSE).
 
-> **Presets & the process API.** Five runtime presets ship — `react-vite`,
-> `nextjs`, `fastapi`, `node-express`, `worker` — each booting to a preview and
-> surviving agent tasks + fork/restore. `GET /v1/sandboxes/{id}` includes
+> **Presets & the process API.** Six runtime presets ship — `react-vite`,
+> `nextjs`, `expo` (a mobile app: web preview + Expo Go on a phone through the
+> same preview URL), `fastapi`, `node-express`, `worker` — each booting to a
+> preview (except `worker`) and surviving agent tasks + fork/restore. `GET /v1/sandboxes/{id}` includes
 > `processes[]`; `GET /v1/sandboxes/{id}/processes/{name}/logs` tails a process's
 > log; `GET /v1/presets` lists the presets and `runtime_preset` is accepted on
 > app/sandbox create. Manifest view/validate: `GET /v1/apps/{id}/runtime/manifest`
@@ -62,7 +65,7 @@ Every field is optional and defaulted:
 | `web.restart_after_task` | `false` | restart the web process after each task — see "Dev-mode resilience" |
 | `build.command` | `pnpm build` | see "Build checks" — explicit `""` skips |
 | `build.timeout_seconds` | `120` | |
-| `workers` | none | each gets a `worker-N` name if unnamed |
+| `workers` | none | each needs a `name` and a `command` — see "Validation" |
 
 Resolution rules (how **runtimed** runs a manifest — lenient, the app always boots):
 - **no file** → default web app, no workers.
@@ -136,6 +139,25 @@ It is **opt-in**, used only where the runtime has no live reload of its own:
 | Node/Express | `web.restart_after_task: true` (`node server.js` has no reload) |
 | Worker | worker `restart_after_task: true` (re-runs the editable `worker.sh`) |
 
+### Changes made during a task
+
+The agent may switch the app to another framework (Vue, Astro, Flask, Django…)
+and update `sandbox.yaml` to start it. When a task finishes (and after a
+Restore), runtimed compares the file with the settings in effect and reports the
+outcome on the task as `run_settings`:
+
+| Change | Outcome |
+|---|---|
+| valid, same web port | **applied**: the web process restarts with the new command, health path and build check; runtimed waits up to 4 minutes for a 200 (`preview_ready`) |
+| workers changed | valid, but workers start with it on the **next start** |
+| does not parse or validate, or the file was removed | **kept_previous**: the previous file is put back |
+| another `web.port` | **kept_previous**: the preview address is fixed to the port the sandbox was created with |
+| web app ↔ worker-only | **kept_previous**: needs a new project |
+
+The build check and post-task health checks of that same task already use the
+new settings. A process that gave up after repeated failures is started again
+with the new command.
+
 ### JavaScript projects that do not use pnpm
 
 The built-in JS presets run **pnpm**. A repo that declares another package
@@ -190,7 +212,7 @@ name becomes a log-file path — every worker needs a command, and an explicit
 ```yaml
 version: 1
 web:
-  command: "pip install -r requirements.txt && python -m flask run --port 8000"
+  command: "pip install -r requirements.txt && python -m flask run --host 0.0.0.0 --port 8000"
   port: 8000
   health_path: "/healthz"
 build:

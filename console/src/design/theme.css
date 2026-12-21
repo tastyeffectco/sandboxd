@@ -1,0 +1,536 @@
+/* sandboxd design system: "Night workshop" (dark) and "Daylight" (light).
+   Every screen uses these tokens only (kit.tsx's `c` points at them too),
+   never literal colors. The theme is chosen in Settings → Appearance
+   (System, Light, Dark) and set as <html data-theme>. */
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+:root {
+  color-scheme: dark;
+
+  /* Channels for translucent colours: rgb(var(--tint) / 0.06). */
+  --tint: 255 255 255; /* light on dark: lines, hovers, glass edges */
+  --shade: 0 0 0; /* shadows */
+  --shade-k: 1; /* how strong shadows are */
+  --glass: 14 14 23; /* frosted bars over content */
+  --glass-2: 26 26 38;
+  --accent-rgb: 155 123 255;
+  --coral-rgb: 255 122 89;
+  --mint-rgb: 62 230 168;
+  --bad-rgb: 255 92 122;
+  --sun-rgb: 255 195 92;
+  --bad-fg: #ffb3c1;
+  --brand-text-grad: linear-gradient(180deg, #fff, #cfc7f0);
+  --room-light: 0.13; /* coloured light from the corners */
+  --room-warm: 0.08;
+  --dots: 0; /* halftone dots in the corners (light theme) */
+
+  /* Your own messages in a chat. */
+  --mine-bg: var(--brand-grad);
+  --mine-fg: #ffffff;
+  --mine-shadow: 0 10px 26px -14px rgb(var(--accent-rgb) / 0.85);
+  /* Words picked out in a heading. */
+  --highlight-grad: var(--brand-grad);
+
+  /* Surfaces, from the room to the things on the desk. */
+  --bg: #0a0a11;
+  --bg-2: #0e0e17;
+  --panel: #13131d;
+  --panel-2: #1a1a26;
+  --panel-3: #222231;
+  --raised: #262637;
+  --overlay: rgb(var(--glass) / 0.72);
+
+  /* Text. */
+  --fg: #f4f3fb;
+  --fg-2: #d9d7e8;
+  --fg2: var(--fg-2);
+  --muted: #a5a3bd;
+  --muted-2: #85839f;
+  --faint: #5f5d78;
+
+  /* Lines. */
+  --border: rgb(var(--tint) / 0.075);
+  --border-2: rgb(var(--tint) / 0.13);
+  --border-strong: rgb(var(--tint) / 0.22);
+
+  /* Brand: violet light, coral warmth, mint life. */
+  --violet: #9b7bff;
+  --violet-2: #7c5cff;
+  --coral: #ff7a59;
+  --pink: #ff6bd5;
+  --mint: #3ee6a8;
+  --sky: #5cc8ff;
+  --sun: #ffc35c;
+
+  --accent: var(--violet);
+  --accent-2: var(--coral);
+  --accent-soft: rgb(var(--accent-rgb) / 0.14);
+  --accent-line: rgb(var(--accent-rgb) / 0.42);
+  --ink: var(--violet-2);
+  --ink-2: var(--fg-2);
+  --link: #c2b2ff;
+  --on-accent: #ffffff;
+
+  --good: var(--mint);
+  --good-fg: var(--mint);
+  --warn: var(--sun);
+  --bad: #ff5c7a;
+
+  --brand-grad: linear-gradient(135deg, #8f6bff 0%, #d36bff 48%, #ff7a59 100%);
+  --brand-grad-soft: linear-gradient(135deg, rgb(var(--accent-rgb) / 0.22), rgb(var(--coral-rgb) / 0.16));
+  --surface-grad: linear-gradient(180deg, rgb(var(--tint) / 0.045), rgb(var(--tint) / 0.01));
+
+  /* Depth. */
+  --shadow-1: 0 1px 0 rgb(var(--tint) / 0.04) inset, 0 1px 2px rgb(var(--shade) / calc(0.5 * var(--shade-k)));
+  --shadow-2: 0 1px 0 rgb(var(--tint) / 0.05) inset, 0 10px 30px -12px rgb(var(--shade) / calc(0.7 * var(--shade-k)));
+  --shadow-3: 0 1px 0 rgb(var(--tint) / 0.06) inset, 0 30px 80px -20px rgb(var(--shade) / calc(0.8 * var(--shade-k)));
+  --glow: 0 0 0 1px rgb(var(--accent-rgb) / 0.35), 0 8px 40px -8px rgb(var(--accent-rgb) / 0.55);
+
+  --r-sm: 8px;
+  --r: 12px;
+  --r-lg: 18px;
+  --r-xl: 26px;
+
+  --sans: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display: 'Bricolage Grotesque Variable', 'Geist Variable', system-ui, sans-serif;
+  --mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* "Daylight": white and warm stone, ink-black actions, a soft sky-blue accent
+   and halftone dots in the corners (after heylinger.com). Same tokens, light
+   values; the crew's own colours stay on the bots. */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --tint: 31 31 31;
+  --shade: 30 28 24;
+  --shade-k: 0.3;
+  --glass: 255 255 255;
+  --glass-2: 255 255 255;
+  --accent-rgb: 47 111 181;
+  --coral-rgb: 214 98 66;
+  --mint-rgb: 22 140 98;
+  --bad-rgb: 204 52 76;
+  --sun-rgb: 186 128 22;
+  --bad-fg: #b4233f;
+  --brand-text-grad: linear-gradient(180deg, #1f1f1f, #1f1f1f);
+  --room-light: 0;
+  --room-warm: 0;
+  --dots: 1;
+
+  --bg: #ffffff;
+  --bg-2: #f7f6f2;
+  --panel: #ffffff;
+  --panel-2: #f4f2ed;
+  --panel-3: #ebe8e1;
+  --raised: #ffffff;
+  --overlay: rgba(31, 31, 31, 0.28);
+
+  --fg: #1f1f1f;
+  --fg-2: #2e2e2b;
+  --muted: #64645f;
+  --muted-2: #7b7b74;
+  --faint: #a6a49b;
+
+  --border: rgb(31 31 31 / 0.08);
+  --border-2: rgb(31 31 31 / 0.12);
+  --border-strong: rgb(31 31 31 / 0.2);
+
+  --violet: #2f6fb5;
+  --violet-2: #1f1f1f;
+  --coral: #d66242;
+  --pink: #b8458f;
+  --mint: #168c62;
+  --sky: #5d9bdc;
+  --sun: #ba8016;
+
+  --accent: #2f6fb5;
+  --accent-2: #8fbbe8;
+  --accent-soft: rgb(47 111 181 / 0.08);
+  --accent-line: rgb(47 111 181 / 0.3);
+  --ink: #1f1f1f;
+  --link: #2f6fb5;
+  --on-accent: #ffffff;
+  --bad: #cc344c;
+
+  /* Actions are ink-black pills, not gradients. */
+  --brand-grad: linear-gradient(#1f1f1f, #1f1f1f);
+  --brand-grad-soft: linear-gradient(135deg, rgb(143 187 232 / 0.18), rgb(143 187 232 / 0.06));
+  --surface-grad: linear-gradient(180deg, #ffffff, #ffffff);
+  --highlight-grad: linear-gradient(90deg, #2f6fb5, #8fbbe8);
+
+  --mine-bg: #e7f0fa;
+  --mine-fg: #1f1f1f;
+  --mine-shadow: none;
+
+  --shadow-1: 0 1px 2px rgb(30 28 24 / 0.05);
+  --shadow-2: 0 1px 2px rgb(30 28 24 / 0.04), 0 12px 30px -16px rgb(30 28 24 / 0.16);
+  --shadow-3: 0 1px 2px rgb(30 28 24 / 0.05), 0 30px 70px -28px rgb(30 28 24 / 0.22);
+  --glow: 0 0 0 1px rgb(47 111 181 / 0.25), 0 8px 26px -12px rgb(47 111 181 / 0.3);
+
+  --display: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+:root[data-theme='light'] h1,
+:root[data-theme='light'] h2 {
+  letter-spacing: -0.035em;
+  font-weight: 560;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The room: faint coloured light from the corners, so dark isn't flat. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(900px 520px at 88% -8%, rgb(var(--accent-rgb) / var(--room-light)), transparent 60%),
+    radial-gradient(700px 480px at -6% 108%, rgb(var(--coral-rgb) / var(--room-warm)), transparent 60%);
+}
+/* Halftone dots fading in from two corners (light theme only). */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: calc(0.55 * var(--dots));
+  background-image: radial-gradient(rgb(93 155 220 / 0.55) 1px, transparent 1.6px);
+  background-size: 9px 9px;
+  -webkit-mask-image:
+    radial-gradient(380px 300px at 100% 0%, #000, transparent 70%),
+    radial-gradient(320px 260px at 0% 100%, #000, transparent 70%);
+  mask-image:
+    radial-gradient(380px 300px at 100% 0%, #000, transparent 70%),
+    radial-gradient(320px 260px at 0% 100%, #000, transparent 70%);
+}
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+::selection {
+  background: rgb(var(--accent-rgb) / 0.4);
+  color: var(--fg);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--tint) / 0.14) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgb(var(--tint) / 0.12);
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(var(--tint) / 0.22);
+}
+
+input,
+textarea,
+select {
+  color: var(--fg);
+  background: var(--bg-2);
+  border-color: var(--border-2);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--faint);
+}
+select option {
+  background: var(--panel-2);
+  color: var(--fg);
+}
+
+/* Shared motion. */
+@keyframes sbx-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sbx-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sbx-shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+@keyframes sbx-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+.sbx-skeleton {
+  background: linear-gradient(90deg, var(--panel-2) 25%, var(--panel-3) 50%, var(--panel-2) 75%);
+  background-size: 200% 100%;
+  animation: sbx-shimmer 1.6s linear infinite;
+  border-radius: var(--r-sm);
+}
+.sbx-grad-text {
+  background: var(--highlight-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Boxbots (design/Bot.tsx). */
+.bot {
+  flex: none;
+  overflow: visible;
+}
+.bot .bot-body {
+  transform-origin: 60px 100px;
+  animation: bot-float 4.2s ease-in-out infinite;
+}
+.bot .bot-shadow {
+  transform-origin: 60px 110px;
+  animation: bot-shadow 4.2s ease-in-out infinite;
+}
+.bot-still .bot-body,
+.bot-still .bot-shadow,
+.bot-sleeping .bot-body,
+.bot-sleeping .bot-shadow {
+  animation: none;
+}
+.bot .bot-blink {
+  transform-origin: 60px 62px;
+  animation: bot-blink 4.8s infinite;
+}
+.bot .bot-look {
+  animation: bot-look 2.4s ease-in-out infinite;
+}
+.bot .bot-scan {
+  animation: bot-scan 1.1s ease-in-out infinite alternate;
+}
+.bot .bot-bulb {
+  animation: bot-bulb 2.6s ease-in-out infinite;
+}
+.bot-working .bot-bulb,
+.bot-thinking .bot-bulb {
+  animation-duration: 0.9s;
+}
+.bot-sleeping .bot-bulb {
+  animation: none;
+  opacity: 0.35;
+}
+.bot .bot-dots circle {
+  animation: sbx-pulse 1.2s ease-in-out infinite;
+}
+.bot .bot-dots circle:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.bot .bot-dots circle:nth-child(3) {
+  animation-delay: 0.4s;
+}
+.bot .bot-z {
+  animation: bot-z 2.6s ease-in-out infinite;
+}
+.bot-error .bot-body {
+  animation: bot-shake 0.5s ease-in-out 2;
+}
+.bot-happy .bot-body {
+  animation: bot-hop 0.7s var(--spring) 1, bot-float 4.2s 0.7s ease-in-out infinite;
+}
+@keyframes bot-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes bot-shadow {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleX(0.86);
+    opacity: 0.3;
+  }
+}
+@keyframes bot-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes bot-look {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  40%,
+  60% {
+    transform: translate(4px, -4px);
+  }
+}
+@keyframes bot-scan {
+  from {
+    transform: translateX(-4px);
+  }
+  to {
+    transform: translateX(4px);
+  }
+}
+@keyframes bot-bulb {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes bot-z {
+  0% {
+    opacity: 0;
+    transform: translate(0, 4px);
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(6px, -10px);
+  }
+}
+@keyframes bot-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-3px);
+  }
+  75% {
+    transform: translateX(3px);
+  }
+}
+@keyframes bot-hop {
+  0% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-9px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Logos (design/Avatar.tsx): an app-icon tile, light so any logo reads. */
+.logo-tile {
+  flex: none !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  box-sizing: border-box;
+
+  border-radius: 26%;
+  background: linear-gradient(160deg, #ffffff, #e9e7f5);
+  box-shadow: 0 1px 0 rgb(var(--tint) / 0.6) inset, 0 6px 18px -8px rgb(var(--shade) / calc(0.7 * var(--shade-k)));
+  overflow: hidden;
+}
+.logo-tile img {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+  display: block;
+}
+.logo-tile.logo-copy {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.avatar-toggle {
+  display: inline-flex;
+  border-radius: 28%;
+  cursor: pointer;
+  transition: transform 0.2s var(--spring);
+}
+.avatar-toggle:hover {
+  transform: scale(1.04) rotate(-2deg);
+}
+.avatar-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* An app's own tile (design/ProjectIcon.tsx): its colour, its initials. */
+.app-tile {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: 26%;
+  background:
+    radial-gradient(120% 90% at 25% 10%, rgb(var(--tint) / 0.38), transparent 55%),
+    linear-gradient(150deg, var(--tile), color-mix(in srgb, var(--tile) 55%, #1a0f3a));
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgb(var(--shade) / calc(0.25 * var(--shade-k)));
+  box-shadow: 0 1px 0 rgb(var(--tint) / 0.35) inset, 0 6px 18px -8px color-mix(in srgb, var(--tile) 70%, #000);
+  user-select: none;
+}
