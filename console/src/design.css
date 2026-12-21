@@ -2617,6 +2617,45 @@ hr {
 .text-button.danger {
   color: var(--bad);
 }
+/* "Passwords & keys · N items" (VaultAccess): a pill in the agent room header,
+   a full row on the app's Secrets tab. */
+.vault-uses {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.vault-uses strong {
+  color: var(--fg-2);
+  font-weight: 550;
+}
+.vault-uses > svg {
+  flex: none;
+}
+.vault-uses.block {
+  display: flex;
+  border-radius: 11px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+.vault-uses.block > span {
+  flex: 1;
+}
+.vault-access-list {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 18px;
+}
+.vault-access-list .check-label small {
+  color: var(--muted-2);
+  margin-left: 8px;
+}
 
 
 

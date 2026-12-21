@@ -83,6 +83,12 @@ type Handler struct {
 	// nil-safe.
 	PreviewURL func(sb *store.Sandbox) string
 
+	// OnRunning is called after a successful wake, once the row is running:
+	// the API pushes the app's environment (Vault items, runtime-access
+	// config) to the fresh container's runtimed. It must return at once.
+	// nil-safe.
+	OnRunning func(sb *store.Sandbox)
+
 	hostRE *regexp.Regexp
 
 	mu       sync.Mutex
@@ -458,6 +464,10 @@ func (h *Handler) serve(r *http.Request, w http.ResponseWriter, id, port string,
 		h.respondError(w, id, "store_failed", isHTML)
 		metrics.Wakes.WithLabelValues("error").Inc()
 		return
+	}
+
+	if h.OnRunning != nil {
+		h.OnRunning(sb)
 	}
 
 	dur := time.Since(start)

@@ -9,6 +9,7 @@ import { Dialog } from './design/Dialog'
 import { AgentConnection, ConnectMode } from './AgentConnection'
 import { ModelProviders } from './ModelProviders'
 import { SettingsAI } from './SettingsAI'
+import { VaultPanel } from './VaultPanel'
 import { ThemePref, themePref, setThemePref, onThemeChange } from './theme'
 import { ApiKeyRow, ApiKeyAccessSelect, KeyAccess, accessScopes } from './ApiKeys'
 
@@ -81,6 +82,7 @@ function Field({
 
 const SECTIONS = [
   { id: 'ai', title: 'AI', note: 'Which AI builds for you', icon: 'spark' },
+  { id: 'vault', title: 'Vault', note: 'Passwords and keys your apps and agents may use', icon: 'lock' },
   { id: 'appearance', title: 'Appearance', note: 'Light, dark, or like this computer', icon: 'monitor' },
   { id: 'models', title: 'Model connections', note: 'Local models and remote endpoints', icon: 'box' },
   { id: 'agents', title: 'Coding agents', note: 'Accounts, subscriptions and defaults', icon: 'spark' },
@@ -176,6 +178,9 @@ export function SettingsView({
   const lifecycleEditable = (s.editable || []).some((p) => p.startsWith('lifecycle.'))
   const modelsEditable = (s.editable || []).includes('agents.default_models')
   const selected = SECTIONS.find((p) => p.id === section)!
+  // The Vault needs an engine that has it; older engines don't list it.
+  const vaultOn = !!s.capabilities?.vault
+  const sections = SECTIONS.filter((p) => p.id !== 'vault' || vaultOn)
   return (
     <div className="settings-page">
       <header className="page-hero">
@@ -192,7 +197,7 @@ export function SettingsView({
       </header>
       <div className="settings-layout">
         <nav className="settings-nav" aria-label="Settings sections">
-          {SECTIONS.map((p) => (
+          {sections.map((p) => (
             <Fragment key={p.id}>
             {p.id === 'models' && (
               <p className="settings-nav-caption" aria-hidden="true">
@@ -240,6 +245,7 @@ export function SettingsView({
               }}
             />
           )}
+          {section === 'vault' && <VaultPanel enabled={vaultOn} onError={onError} toast={toast} />}
           {section === 'appearance' && <AppearancePicker />}
           {section === 'models' && <ModelProviders onError={onError} toast={toast} />}
           {section === 'agents' && (

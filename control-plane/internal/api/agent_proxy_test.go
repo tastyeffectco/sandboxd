@@ -97,7 +97,7 @@ func TestAgentMCPHandshakeAndTools(t *testing.T) {
 			t.Errorf("%v: required is null (strict MCP clients reject the tool list)", tl.(map[string]any)["name"])
 		}
 	}
-	if strings.Join(names, ",") != "list_apps,create_app,ask_app,app_status,message_user,share_file" {
+	if strings.Join(names, ",") != "list_apps,create_app,ask_app,app_status,message_user,share_file,vault_list,vault_get,vault_store" {
 		t.Fatalf("tools: %v (an agent must not get delete or other tools)", names)
 	}
 

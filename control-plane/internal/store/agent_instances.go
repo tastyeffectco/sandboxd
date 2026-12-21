@@ -109,6 +109,10 @@ func (s *Store) SetAgentInstanceName(ctx context.Context, id, name string) error
 
 func (s *Store) DeleteAgentInstance(ctx context.Context, id string) error {
 	return s.submit(ctx, func(db *sql.DB) error {
+		if _, err := db.ExecContext(ctx,
+			`DELETE FROM vault_grants WHERE principal_kind = 'agent' AND principal_id = ?`, id); err != nil {
+			return err
+		}
 		_, err := db.ExecContext(ctx, `DELETE FROM agent_instance WHERE id = ?`, id)
 		return err
 	})

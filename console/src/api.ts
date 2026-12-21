@@ -261,6 +261,24 @@ export interface ConfigItem {
   updated_at: string
 }
 
+// Vault: the user's passwords and API keys, kept once and shared only with
+// the apps and agents they pick. Values are write-only: never returned.
+export interface VaultAccess {
+  apps: string[] // app ids
+  agents: string[] // agent-instance ids, plus 'sandboxd-assistant' for the sandboxd agent on Home
+}
+
+export interface VaultItem {
+  name: string // env-var style: A-Z, 0-9, _
+  description: string
+  username: string
+  url: string
+  value_set: boolean
+  access: VaultAccess
+  created_at: string
+  updated_at: string
+}
+
 export interface Process {
   name: string
   kind: string // "web" | "worker"
@@ -685,6 +703,16 @@ export const api = {
   ) => req<ConfigItem>('PATCH', `/v1/apps/${appId}/config/${encodeURIComponent(key)}`, body),
   deleteConfig: (appId: string, key: string) =>
     req<unknown>('DELETE', `/v1/apps/${appId}/config/${encodeURIComponent(key)}`),
+
+  // Vault (Settings → Vault). Values are write-only.
+  listVault: () => req<{ items: VaultItem[] }>('GET', '/v1/vault').then((r) => r.items || []),
+  createVaultItem: (body: { name: string; value: string; description?: string; username?: string; url?: string }) =>
+    req<VaultItem>('POST', '/v1/vault', body),
+  patchVaultItem: (name: string, body: { value?: string; description?: string; username?: string; url?: string }) =>
+    req<VaultItem>('PATCH', `/v1/vault/${encodeURIComponent(name)}`, body),
+  deleteVaultItem: (name: string) => req<unknown>('DELETE', `/v1/vault/${encodeURIComponent(name)}`),
+  setVaultAccess: (name: string, access: VaultAccess) =>
+    req<VaultItem>('PUT', `/v1/vault/${encodeURIComponent(name)}/access`, access),
 
   getSandbox: (id: string) => req<Sandbox>('GET', `/v1/sandboxes/${id}`),
   getProcessLogs: (id: string, name: string, tail = 200) =>

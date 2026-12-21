@@ -23,6 +23,8 @@ import { Dialog } from './design/Dialog'
 import { useUnsavedChanges } from './unsavedChanges'
 import { VersionsPanel } from './VersionsPanel'
 import { SecretsPanel } from './SecretsPanel'
+import { VaultAccess } from './VaultAccess'
+import { SANDBOXD_AGENT_ID } from './vault'
 import { DeployModal } from './DeployModal'
 import { slugKey, splitInline } from './brain'
 import { EXPO_PRESET } from './expoGo'
@@ -311,6 +313,9 @@ export function AppView({
           </button>
         )}
         {!assistant && <StatusPill status={sb?.status || 'not started'} />}
+        {assistant && (
+          <VaultAccess principal={{ kind: 'agent', id: SANDBOXD_AGENT_ID, label: 'sandboxd' }} toast={toast} />
+        )}
         <div className="workspace-actions" hidden={assistant}>
           {!sb && (
             <Btn variant="primary" disabled={busy} onClick={() => act(() => api.createAppSandbox(appId))}>
@@ -560,7 +565,7 @@ export function AppView({
             {tabName === 'git' && (
               <GitTab appId={appId} onError={onError} toast={toast} goSettings={goSettings} />
             )}
-            {tabName === 'config' && <SecretsPanel appId={appId} onError={onError} toast={toast} />}
+            {tabName === 'config' && <SecretsPanel appId={appId} appName={app.name} onError={onError} toast={toast} />}
             {(tabName === 'terminal' || visited.has('terminal')) && (
               <div hidden={tabName !== 'terminal'}>
                 {sb && status === 'running' ? (

@@ -84,6 +84,30 @@ func (c *Client) StartTask(ctx context.Context, req StartTaskRequest) error {
 	}
 }
 
+// SetEnv replaces the environment runtimed injects into the app's web and
+// worker processes (the Vault items allowed for the app and its runtime-access
+// config). runtimed keeps it in memory and restarts those processes when it
+// changed. Values are sent over the workspace socket only; never log them.
+func (c *Client) SetEnv(ctx context.Context, env map[string]string) error {
+	if env == nil {
+		env = map[string]string{}
+	}
+	body, err := json.Marshal(map[string]any{"env": env})
+	if err != nil {
+		return err
+	}
+	resp, err := c.do(ctx, c.http, http.MethodPut, "http://runtimed/env", body)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+		return fmt.Errorf("runtimed PUT /env: %s: %s", resp.Status, bytes.TrimSpace(msg))
+	}
+	return nil
+}
+
 // CancelTask asks runtimed to cancel a task. It is idempotent.
 func (c *Client) CancelTask(ctx context.Context, taskID string) error {
 	resp, err := c.do(ctx, c.http, http.MethodPost,

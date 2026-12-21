@@ -73,6 +73,9 @@ func TestV1SettingsShapeAndNoSecretLeak(t *testing.T) {
 	if caps["config_secrets"] != true {
 		t.Error("capabilities.config_secrets should be true (cipher set)")
 	}
+	if caps["vault"] != true {
+		t.Error("capabilities.vault should be true (cipher set)")
+	}
 	if caps["snapshots"] != false {
 		t.Error("capabilities.snapshots should be false (Snapshot nil)")
 	}

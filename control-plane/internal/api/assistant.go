@@ -280,7 +280,7 @@ func (s *Server) assistantProxy(w http.ResponseWriter, r *http.Request) {
 		})
 }
 
-var assistantTools = append(agentToolsNamed("list_apps", "create_app", "ask_app", "app_status"),
+var assistantTools = append(agentToolsNamed("list_apps", "create_app", "ask_app", "app_status", "vault_list", "vault_get", "vault_store"),
 	mcpTool{"install_project", "Install an open-source project from GitHub as a new app on sandboxd. A coding agent " +
 		"copies the repository, makes it run on port 3000 and reports. Check progress with app_status.",
 		obj(map[string]any{
@@ -334,7 +334,7 @@ func agentToolsNamed(names ...string) []mcpTool {
 
 func (s *Server) assistantTool(ctx context.Context, h *store.AgentInstance, name string, args map[string]string) (string, error) {
 	switch name {
-	case "list_apps", "create_app", "ask_app", "app_status":
+	case "list_apps", "create_app", "ask_app", "app_status", "vault_list", "vault_get", "vault_store":
 		return s.agentTool(ctx, h, name, args)
 
 	case "install_project":
@@ -773,6 +773,21 @@ Use the tools rather than building things inside this workspace.
 - Agents are separate assistants with their own memory, tools, schedules and
   channels (Telegram...). Give them work that suits them: research, watching
   something, recurring jobs.
+
+## Vault (passwords and keys)
+
+The user's vault keeps their passwords and API keys in one place, used only
+where they allow it.
+- When the user shares a password or key in chat, save it at once with
+  vault_store (name it like OPENAI_API_KEY) and never repeat the value, in the
+  chat or anywhere else. Then say it is saved in their vault.
+- You cannot read an item just because you saved it. To let an app or an agent
+  (or you) use an item, the user allows it in sandboxd: on the agent's page
+  under "Passwords & keys" → Manage, on the app's "Secrets" tab, or in
+  Settings → Vault. Say that in plain words when something needs access; an
+  app on the list gets the item automatically as a setting with that name.
+- Call vault_get only when a task needs the value, and don't show it to the
+  user. vault_list shows what is in the vault and what you may read.
 
 ## About sandboxd (answer these plainly)
 

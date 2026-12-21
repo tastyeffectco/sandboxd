@@ -30,14 +30,15 @@ const version = "0.1.0"
 // server and any workers from sandbox.yaml), the most recent preview health
 // probe, and the one active coding task.
 type app struct {
-	web           *process   // the previewed process; nil for a worker-only app
-	workers       []*process // background processes, no preview
-	previewPort   int        // web process's HTTP port
-	webHealthPath string     // path probed for web readiness (guarded by mu: run settings can change)
-	defaultWeb    bool       // web is the built-in default => run the Vite asset deep-probe (guarded by mu)
-	build         *BuildSpec // post-task build check (from manifest)
-	defaults      Defaults   // built-in run settings, for reloading sandbox.yaml
-	manifestRaw   []byte     // the sandbox.yaml in effect (nil = none), to detect and undo changes
+	web           *process    // the previewed process; nil for a worker-only app
+	workers       []*process  // background processes, no preview
+	previewPort   int         // web process's HTTP port
+	webHealthPath string      // path probed for web readiness (guarded by mu: run settings can change)
+	defaultWeb    bool        // web is the built-in default => run the Vite asset deep-probe (guarded by mu)
+	build         *BuildSpec  // post-task build check (from manifest)
+	defaults      Defaults    // built-in run settings, for reloading sandbox.yaml
+	manifestRaw   []byte      // the sandbox.yaml in effect (nil = none), to detect and undo changes
+	env           *envOverlay // environment the control plane injects into web and workers (PUT /env)
 	ctx           context.Context
 	appDir        string
 	runtimeDir    string
@@ -143,6 +144,7 @@ func main() {
 		log:        log,
 		bootedAt:   time.Now(),
 		defaults:   manifestDefaults,
+		env:        &envOverlay{},
 	}
 	// Remember the file in effect so a task that edits it can be detected, and
 	// undone when the new settings would break the preview. An invalid file at
@@ -153,6 +155,7 @@ func main() {
 	if m.Web != nil {
 		a.web = newProcess("web", "web", appDir, m.Web.Command, filepath.Join(runtimeDir, "web.log"), log)
 		a.web.restartAfterTask = m.Web.RestartAfterTask
+		a.web.env = a.env
 		a.previewPort = m.Web.Port
 		a.webHealthPath = m.Web.HealthPath
 		a.defaultWeb = m.isDefaultWeb(manifestDefaults)
@@ -160,6 +163,7 @@ func main() {
 	for _, w := range m.Workers {
 		wp := newProcess(w.Name, "worker", appDir, w.Command, filepath.Join(runtimeDir, w.Name+".log"), log)
 		wp.restartAfterTask = w.RestartAfterTask
+		wp.env = a.env
 		a.workers = append(a.workers, wp)
 	}
 

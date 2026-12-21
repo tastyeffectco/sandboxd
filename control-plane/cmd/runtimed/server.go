@@ -26,6 +26,7 @@ func serve(ctx context.Context, socketPath string, a *app) error {
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, a.status())
 	})
+	mux.HandleFunc("PUT /env", a.handleSetEnv)
 	mux.HandleFunc("POST /tasks", a.handleStartTask)
 	mux.HandleFunc("GET /tasks", a.handleListTasks)
 	mux.HandleFunc("GET /tasks/{id}/events", a.handleTaskEvents)

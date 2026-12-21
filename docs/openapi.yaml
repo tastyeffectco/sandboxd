@@ -21,6 +21,7 @@ tags:
   - name: tasks
   - name: snapshots
   - name: agents
+  - name: vault
 
 paths:
   /version:
@@ -1171,6 +1172,112 @@ paths:
         "204": { description: Deleted }
         "404": { $ref: "#/components/responses/Error" }
 
+  /v1/vault:
+    get:
+      operationId: listVault
+      tags: [vault]
+      summary: List the Vault's items (names, who can use them; never values)
+      description: >
+        The Vault keeps the person's passwords and API keys in one place
+        (docs/vault.md). Values are write-only: no response ever carries one.
+        access lists the apps (value injected into their processes as an
+        environment variable named after the item) and agents (may read it
+        with vault_get) the person allowed.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/VaultItem" }
+    post:
+      operationId: createVaultItem
+      tags: [vault]
+      summary: Add an item (nobody can use it until access is set)
+      description: >
+        name follows the environment-variable rule (capital letters, digits
+        and underscores, not starting with a digit), unique per tenant. The
+        value is AES-256-GCM-encrypted at rest and never returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateVaultItemRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VaultItem" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409":
+          description: An item with this name already exists; PATCH to update.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503": { description: The engine has no secrets key }
+
+  /v1/vault/{name}:
+    parameters:
+      - $ref: "#/components/parameters/VaultName"
+    patch:
+      operationId: updateVaultItem
+      tags: [vault]
+      summary: Change an item's value, description, username or website
+      description: >
+        Omit value to keep the stored value. A new value reaches the apps
+        allowed to use the item right away (their processes restart).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatchVaultItemRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VaultItem" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteVaultItem
+      tags: [vault]
+      summary: Remove an item and its allow list
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /v1/vault/{name}/access:
+    parameters:
+      - $ref: "#/components/parameters/VaultName"
+    put:
+      operationId: setVaultAccess
+      tags: [vault]
+      summary: Set who can use an item (replaces the allow list)
+      description: >
+        apps are app ids (their web and worker processes get NAME=value; a
+        running app's processes restart with it). agents are agent instance
+        ids, or sandboxd-assistant for the sandboxd agent (they may read the
+        value with the vault_get tool). An unknown id is a 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VaultAccess" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VaultItem" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
   /v1/sandboxes:
     post:
       operationId: createSandbox
@@ -2022,6 +2129,12 @@ components:
       name: id
       required: true
       schema: { type: string }
+    VaultName:
+      in: path
+      name: name
+      required: true
+      schema: { type: string }
+      description: The Vault item's name (e.g. OPENAI_API_KEY).
   responses:
     Error:
       description: Error
@@ -2254,6 +2367,40 @@ components:
         access_policy:
           type: string
           enum: [control_plane_only, agent_access, runtime_access, both]
+    VaultItem:
+      type: object
+      description: A Vault item as the API shows it. The value is never included.
+      properties:
+        name: { type: string, description: "Environment-variable style, e.g. OPENAI_API_KEY." }
+        description: { type: string }
+        username: { type: string, description: "Optional, for logins." }
+        url: { type: string, description: "Optional website." }
+        value_set: { type: boolean, description: "Always true: an item has a value." }
+        access: { $ref: "#/components/schemas/VaultAccess" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    VaultAccess:
+      type: object
+      description: Who can use an item. Default: nobody.
+      properties:
+        apps: { type: array, items: { type: string }, description: "App ids: the value is injected into their processes." }
+        agents: { type: array, items: { type: string }, description: "Agent instance ids, or sandboxd-assistant: they may read it with vault_get." }
+    CreateVaultItemRequest:
+      type: object
+      required: [name, value]
+      properties:
+        name: { type: string, pattern: "^[A-Z_][A-Z0-9_]*$" }
+        value: { type: string }
+        description: { type: string }
+        username: { type: string }
+        url: { type: string }
+    PatchVaultItemRequest:
+      type: object
+      properties:
+        value: { type: string, description: "Omit to keep the stored value unchanged." }
+        description: { type: string }
+        username: { type: string }
+        url: { type: string }
     Sandbox:
       type: object
       properties:

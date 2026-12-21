@@ -78,7 +78,7 @@ const settings = {
   egress: { mode: 'disabled' },
   agents: { providers: ['opencode', 'pi', 'claude-code'], default_models: {}, default_ai: { agent: 'opencode', provider: 'demo-openrouter', model: 'deepseek/deepseek-v4-pro' } },
   presets,
-  capabilities: { snapshots: true, config_secrets: true, templates: false, forward_auth: true },
+  capabilities: { snapshots: true, config_secrets: true, templates: false, forward_auth: true, vault: true },
   editable: ['lifecycle.idle_reap_enabled', 'lifecycle.idle_threshold_seconds', 'lifecycle.keepalive_max_seconds'],
 }
 
@@ -156,6 +156,13 @@ const config = [
   { key: 'PUBLIC_TITLE', sensitive: false, value_set: true, value: 'My Todos', access_policy: 'runtime_access', created_at: '2026-07-09T10:00:00Z', updated_at: '2026-07-09T10:00:00Z' },
   { key: 'API_KEY', sensitive: true, value_set: true, access_policy: 'agent_access', created_at: '2026-07-09T10:00:00Z', updated_at: '2026-07-09T10:00:00Z' },
 ]
+// The Vault (Settings → Vault): keys kept once, shared with chosen apps and agents.
+const vaultItems = [
+  { name: 'OPENAI_API_KEY', description: 'My OpenAI account, for the chat features', username: '', url: '',
+    value_set: true, access: { apps: [RECIPE_ID], agents: ['demo-hermes', 'sandboxd-assistant'] }, created_at: T0, updated_at: T0 },
+  { name: 'TELEGRAM_BOT_TOKEN', description: 'The Telegram bot Hermes talks through', username: '', url: 'https://t.me/BotFather',
+    value_set: true, access: { apps: [], agents: ['demo-hermes'] }, created_at: T0, updated_at: T0 },
+]
 const events = [
   { id: 'e3', type: 'task.succeeded', severity: 'info', message: 'Task finished: Build a todo list', created_at: '2026-07-09T10:12:00Z' },
   { id: 'e2', type: 'sandbox.ready', severity: 'info', message: 'Preview ready', created_at: '2026-07-09T10:01:00Z' },
@@ -202,6 +209,7 @@ function route(method: string, url: string): { status: number; body?: unknown; t
   if (match(u, /\/v1\/agent-catalog$/)) return { status: 200, body: { packages: agentCatalog } }
   if (match(u, /\/v1\/presets$/)) return { status: 200, body: { presets } }
   if (match(u, /\/v1\/settings$/)) return { status: 200, body: settings }
+  if (match(u, /\/v1\/vault$/)) return { status: 200, body: { items: vaultItems } }
   if (match(u, /\/v1\/agents\/[^/]+\/models$/)) return { status: 502, body: { error: { code: 'demo', message: 'Account model discovery is unavailable in this read-only demo.' } } }
   if (match(u, /\/v1\/agents$/)) return { status: 200, body: { providers: agents } }
   if (match(u, /\/v1\/model-providers$/)) return { status: 200, body: { providers: modelProviders } }

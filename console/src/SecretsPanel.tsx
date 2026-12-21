@@ -3,19 +3,25 @@ import { api, AccessPolicy, ConfigItem } from './api'
 import { Btn, Input } from './design/kit'
 import { Icon } from './design/Icon'
 import { Dialog } from './design/Dialog'
+import { VaultAccess } from './VaultAccess'
 
+// What each access policy does today. Runtime access is real: sandboxd puts
+// the value in the environment of the app's web and worker processes. Agent
+// access is not delivered yet; for agents, use the Vault (Settings → Vault).
 const policies: Record<AccessPolicy, string> = {
-  control_plane_only: 'Control plane only',
-  agent_access: 'Agent access',
-  runtime_access: 'Runtime access',
-  both: 'Agent & runtime access',
+  control_plane_only: 'Kept by sandboxd only: nothing can read it yet',
+  agent_access: 'Agent access: coming. For agents, use the Vault',
+  runtime_access: 'Runtime access: your app’s processes get it as an environment variable',
+  both: 'Runtime access now: your app’s processes get it. Agent access: coming',
 }
 export function SecretsPanel({
   appId,
+  appName = 'this app',
   onError,
   toast,
 }: {
   appId: string
+  appName?: string
   onError: (m: string) => void
   toast: (m: string) => void
 }) {
@@ -95,13 +101,21 @@ export function SecretsPanel({
           <Icon name="plus" size={14} /> Add value
         </Btn>
       </div>
+      <VaultAccess principal={{ kind: 'app', id: appId, label: appName }} title="From your Vault" block toast={toast} />
+      <p className="field-help" data-testid="config-vault-hint">
+        Shared by several apps or agents? Put it in the Vault:{' '}
+        <a className="text-button" href="#/settings/vault">
+          Settings → Vault
+        </a>
+        .
+      </p>
       <div className="info-banner">
         <Icon name="lock" />
         <div>
           <strong>Secrets are encrypted and write-only.</strong>
           <p>
-            These values are stored by sandboxd. They are not automatically injected into the app’s
-            environment. Access policies record the intended broker access.
+            Values with runtime access reach your app’s web and worker processes as environment variables, never
+            the coding agent. Agent access is coming; until then, agents use the Vault.
           </p>
         </div>
       </div>

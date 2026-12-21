@@ -137,6 +137,9 @@ flowchart LR
 - **🧠 Pick your AI.** Free by default. In **Settings → AI**, connect your
   ChatGPT or Claude subscription, OpenRouter, CometAPI, or a model on your own
   computer (Ollama, LM Studio). [Model connections →](docs/model-providers.md)
+- **🔐 One vault for your keys.** Keep passwords and API keys in one place and
+  say which apps and agents may use each one; apps get them as settings, agents
+  ask and are refused until you allow it. [The Vault →](docs/vault.md)
 - **🚀 Keep what you build.** The code is yours: push it to your own Git
   repository or run it on your own server.
 

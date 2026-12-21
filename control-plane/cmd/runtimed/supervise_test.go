@@ -93,17 +93,17 @@ func TestAppProcessGetsExpoProxyURL(t *testing.T) {
 
 func TestAppEnv(t *testing.T) {
 	base := []string{"PATH=/bin", "RUNTIMED_PREVIEW_URL=https://p.test"}
-	if got := appEnv(base); !slices.Contains(got, "EXPO_PACKAGER_PROXY_URL=https://p.test") {
+	if got := appEnv(base, nil); !slices.Contains(got, "EXPO_PACKAGER_PROXY_URL=https://p.test") {
 		t.Errorf("proxy URL not added: %v", got)
 	}
 	if len(base) != 2 {
 		t.Error("appEnv must not modify its input")
 	}
 	own := append(base, "EXPO_PACKAGER_PROXY_URL=https://mine.test")
-	if got := appEnv(own); slices.Contains(got, "EXPO_PACKAGER_PROXY_URL=https://p.test") {
+	if got := appEnv(own, nil); slices.Contains(got, "EXPO_PACKAGER_PROXY_URL=https://p.test") {
 		t.Errorf("an explicit EXPO_PACKAGER_PROXY_URL must win: %v", got)
 	}
-	if got := appEnv([]string{"PATH=/bin"}); len(got) != 1 {
+	if got := appEnv([]string{"PATH=/bin"}, nil); len(got) != 1 {
 		t.Errorf("no preview URL, nothing to add: %v", got)
 	}
 }

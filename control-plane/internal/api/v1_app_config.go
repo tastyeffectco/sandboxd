@@ -121,6 +121,9 @@ func (s *Server) v1CreateAppConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.auditConfig(r, "app_config.create", app.ID, c.Key)
+	if configReachesRuntime(c.AccessPolicy) {
+		s.pushRuntimeEnvForApps(r.Context(), []string{app.ID})
+	}
 	s.recordEvent(r, events.Event{Type: events.ConfigCreated, Severity: events.SeverityInfo,
 		Message: "Config key created: " + c.Key, AppID: app.ID,
 		Payload: map[string]any{"key": c.Key, "sensitive": c.Sensitive}})
@@ -203,6 +206,9 @@ func (s *Server) v1PatchAppConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	got, _ := s.Store.GetAppConfig(r.Context(), app.ID, key)
 	s.auditConfig(r, "app_config.update", app.ID, key)
+	if configReachesRuntime(existing.AccessPolicy) || configReachesRuntime(updated.AccessPolicy) {
+		s.pushRuntimeEnvForApps(r.Context(), []string{app.ID})
+	}
 	s.recordEvent(r, events.Event{Type: events.ConfigUpdated, Severity: events.SeverityInfo,
 		Message: "Config key updated: " + key, AppID: app.ID,
 		Payload: map[string]any{"key": key}})
@@ -216,6 +222,10 @@ func (s *Server) v1DeleteAppConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := r.PathValue("key")
+	reachedRuntime := false
+	if existing, err := s.Store.GetAppConfig(r.Context(), app.ID, key); err == nil {
+		reachedRuntime = configReachesRuntime(existing.AccessPolicy)
+	}
 	if err := s.Store.DeleteAppConfig(r.Context(), app.ID, key); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			writeV1Err(w, http.StatusNotFound, "not_found", "no such config key")
@@ -225,6 +235,9 @@ func (s *Server) v1DeleteAppConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.auditConfig(r, "app_config.delete", app.ID, key)
+	if reachedRuntime {
+		s.pushRuntimeEnvForApps(r.Context(), []string{app.ID})
+	}
 	s.recordEvent(r, events.Event{Type: events.ConfigDeleted, Severity: events.SeverityInfo,
 		Message: "Config key deleted: " + key, AppID: app.ID,
 		Payload: map[string]any{"key": key}})

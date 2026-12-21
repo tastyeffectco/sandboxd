@@ -45,6 +45,17 @@ describe('demo mode fetch', () => {
     expect(messages.length).toBe(5)
   })
 
+  it('shows a Vault with sample keys shared with apps and agents', async () => {
+    const { capabilities } = (await (await fetch('/v1/settings')).json()) as { capabilities: Record<string, boolean> }
+    expect(capabilities.vault).toBe(true)
+    const { items } = (await (await fetch('/v1/vault')).json()) as {
+      items: { name: string; value?: string; access: { apps: string[]; agents: string[] } }[]
+    }
+    expect(items.map((i) => i.name)).toEqual(['OPENAI_API_KEY', 'TELEGRAM_BOT_TOKEN'])
+    expect(items.every((i) => i.value === undefined)).toBe(true)
+    expect(items[0].access.agents).toContain('sandboxd-assistant')
+  })
+
   it('reports signed in so the console opens without a password', async () => {
     const body = await (await fetch('/v1/auth/status')).json()
     expect(body).toMatchObject({ authenticated: true })

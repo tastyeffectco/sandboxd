@@ -843,6 +843,9 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "post-create get: "+err.Error())
 		return
 	}
+	// The app's Vault items and runtime-access config reach its processes as
+	// soon as runtimed answers (background; never fails the create).
+	s.PushRuntimeEnvWhenReady(fresh)
 	createDetail := map[string]any{"visibility": visibility, "ports": req.Ports}
 	if req.Template != "" {
 		createDetail["template"] = req.Template
