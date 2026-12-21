@@ -6,6 +6,46 @@ All notable changes to sandboxd are documented here. The format is based on
 patch** — each lands the meaningful changes merged since the last one — and a
 **minor bump marks a milestone** release).
 
+## [0.3.29] — 2026-12-21
+
+* feat(console,desktop): light theme and Appearance setting by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/211
+* chore(desktop): install engine v0.3.28 by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/220
+* feat(console,desktop): welcome people to apps and agents, not apps only by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/222
+* docs: README and guides for 0.3.28 (Home, My apps, Settings → AI, attachments) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/221
+* release: light theme (Paper studio) and Appearance setting by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/214
+* fix(console): restore a lost brace that disabled the AI button and attachment styles by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/223
+* docs(readme): a clearer README with framed screenshots of the new console by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/224
+* fix(console): update the static demo for Home, agents and Settings > AI by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/225
+* docs(readme): lead with agents, keep apps by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/226
+* release: Daylight theme (after heylinger.com) and one-click light/dark by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/227
+* chore(daily): README describes the light/dark switch as it works now by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/229
+* chore(daily): tests for the free apps catalog helpers by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/232
+* chore(daily): tests for the live instance settings (instancecfg) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/233
+* chore(daily): tests for the per-sandbox lock (idlock) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/234
+* chore(daily): tests for cgroup discovery (cgroup) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/235
+* chore(daily): tests for the app timeline recorder (events) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/236
+* chore(daily): tests for the audit log writer (audit) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/237
+* chore(daily): tests for the request logging middleware (logging) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/238
+* chore(daily): tests for the egress helpers (egress) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/239
+* chore(daily): tests for the reaper's memory readers (reaper) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/241
+* chore(daily): tests for the docker CLI client (docker) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/242
+* chore(daily): tests for the metrics helpers (metrics) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/243
+* chore(daily): tests for snapshot listing and retention (snapshot) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/244
+* chore(daily): egress comment no longer points at a file that doesn't exist by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/245
+* chore(daily): tests for project icons and bot looks by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/246
+* chore(daily): tests for connecting OpenRouter by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/247
+* chore(daily): tests for the design kit helpers by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/248
+* chore(daily): every console palette colour is a token the theme defines by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/249
+* fix(upgrade): "Upgrade now" works on a fresh install and pulls signed images by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/231
+* Mobile apps with Expo (Android and iPhone) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/228
+* chore(daily): upgrading.md matches how upgrades work now by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/250
+* fix(runtimed): route MiniMax M4 through the configured MiniMax proxy by @octo-patch in https://github.com/tastyeffectco/sandboxd/pull/240
+* fix(runtimed): OpenCode's separate messages no longer run together by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/213
+* The Vault: passwords and keys your apps and agents may use by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/251
+
+
+**Full Changelog**: https://github.com/tastyeffectco/sandboxd/compare/v0.3.28...v0.3.29
+
 ## [0.3.28] — 2026-11-22
 
 * chore(desktop): install engine v0.3.27 by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/207
