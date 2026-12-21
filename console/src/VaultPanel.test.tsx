@@ -84,7 +84,7 @@ describe('VaultPanel', () => {
         description: 'For the chat app',
       }),
     )
-    expect(screen.queryByDisplayValue('sk-1')).toBeNull()
+    await waitFor(() => expect(screen.queryByDisplayValue('sk-1')).toBeNull())
   })
 
   it('explains a bad name in plain words and sends nothing', async () => {
