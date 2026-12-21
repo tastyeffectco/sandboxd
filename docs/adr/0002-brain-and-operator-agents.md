@@ -1,6 +1,14 @@
 # ADR 0002 — Brains, app actions, and operator agents
 
-**Status:** Proposed · **Date:** 2026-10-30
+**Status:** Accepted as a record · **Date:** 2026-10-30 · **Reviewed:** 2026-12-21
+
+> What happened since: project memory (brains) and the agents catalog
+> (Hermes, OpenClaw, OpenMausBot as packaged workloads) shipped in 0.3.26–0.3.28;
+> agents reach sandboxd's tools over MCP with the agent's own secret; the vault
+> with per-app and per-agent allow lists is in #251. Scoped approvals ("ask each
+> time") and connected accounts are still ahead and are designed in the hub
+> document (#210). Where this ADR and the code differ, the code and the newer
+> design documents win.
 
 ## Context
 
