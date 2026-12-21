@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"sort"
 	"strings"
 	"sync"
 	"syscall"
@@ -40,6 +41,9 @@ type process struct {
 	log     *slog.Logger
 
 	restartAfterTask bool // bounce this process after each task (manifest restart_after_task)
+	// env is the environment the control plane injects (Vault items and
+	// runtime-access config); nil for none. Shared by all of an app's processes.
+	env *envOverlay
 
 	mu          sync.Mutex
 	proc        *os.Process
@@ -145,7 +149,7 @@ func (p *process) runOnce() {
 	p.mu.Unlock()
 	cmd := exec.Command("bash", "-lc", command)
 	cmd.Dir = p.appDir
-	cmd.Env = appEnv(os.Environ())
+	cmd.Env = appEnv(os.Environ(), p.env.snapshot())
 	// Own process group so the whole `bash → … ` tree can be signalled as a unit.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if f, err := os.Create(p.logPath); err == nil {
@@ -180,20 +184,44 @@ func (p *process) runOnce() {
 // through the preview route instead of an internal address. Set for every app,
 // not only the expo preset, so imported Expo projects work too; nothing else
 // reads it. A value already in the environment wins.
-func appEnv(base []string) []string {
+//
+// injected is the environment the control plane pushed (PUT /env: the Vault
+// items allowed for this app and its runtime-access config). It is added
+// last and replaces a same-named variable, since the person set it on purpose.
+func appEnv(base []string, injected map[string]string) []string {
 	var preview string
+	hasProxy := false
 	for _, kv := range base {
 		if strings.HasPrefix(kv, "EXPO_PACKAGER_PROXY_URL=") {
-			return base
+			hasProxy = true
 		}
 		if v, ok := strings.CutPrefix(kv, "RUNTIMED_PREVIEW_URL="); ok {
 			preview = v
 		}
 	}
-	if preview == "" {
-		return base
+	out := append([]string(nil), base...)
+	if preview != "" && !hasProxy {
+		out = append(out, "EXPO_PACKAGER_PROXY_URL="+preview)
 	}
-	return append(append([]string(nil), base...), "EXPO_PACKAGER_PROXY_URL="+preview)
+	if len(injected) == 0 {
+		return out
+	}
+	kept := out[:0]
+	for _, kv := range out {
+		name, _, _ := strings.Cut(kv, "=")
+		if _, replaced := injected[name]; !replaced {
+			kept = append(kept, kv)
+		}
+	}
+	names := make([]string, 0, len(injected))
+	for k := range injected {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	for _, k := range names {
+		kept = append(kept, k+"="+injected[k])
+	}
+	return kept
 }
 
 // stop terminates the child's process group: SIGTERM, then SIGKILL if it has

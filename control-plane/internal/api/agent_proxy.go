@@ -144,7 +144,7 @@ type agentAppRow struct {
 // "Computer app" in the console).
 const appKindDesktopTag = "kind:desktop"
 
-var agentTools = []mcpTool{
+var agentTools = append([]mcpTool{
 	{"list_apps", "List the user's sandboxd apps with their status and preview links.", obj(map[string]any{})},
 	{"create_app", "Create a new web app on sandboxd from an idea. A coding agent builds it in its own workspace; " +
 		"check progress with app_status. Limited per day.",
@@ -172,7 +172,7 @@ var agentTools = []mcpTool{
 			"path": map[string]any{"type": "string", "description": "The file's full path on your computer"},
 			"note": map[string]any{"type": "string", "description": "Optional words to send with it"},
 		}, "path")},
-}
+}, vaultTools...)
 
 func (s *Server) agentMCP(w http.ResponseWriter, r *http.Request, h *store.AgentInstance) {
 	s.serveMCP(w, r, agentTools, "Use these tools to build and change web apps on the user's sandboxd. "+
@@ -351,6 +351,9 @@ func (s *Server) agentTool(ctx context.Context, h *store.AgentInstance, name str
 
 	case "share_file":
 		return s.agentShareFile(ctx, h, args["path"], args["note"])
+
+	case "vault_list", "vault_get", "vault_store":
+		return s.vaultTool(ctx, h, name, args)
 	}
 	return "", fmt.Errorf("unknown tool %q", name)
 }

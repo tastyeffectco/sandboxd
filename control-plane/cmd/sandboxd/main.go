@@ -603,6 +603,10 @@ func main() {
 		Live: live,
 	}
 
+	// After a wake, the app's Vault items and runtime-access config reach its
+	// processes as soon as the fresh container's runtimed answers.
+	wakeHandler.OnRunning = server.PushRuntimeEnvWhenReady
+
 	// Finalize any coding task left `running` by a previous sandboxd
 	// run before the idle reaper (which trusts the task table) starts.
 	server.ReconcileTasks(ctx)

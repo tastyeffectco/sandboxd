@@ -147,6 +147,7 @@ func (s *Server) v1GetSettings(w http.ResponseWriter, _ *http.Request) {
 		Capabilities: map[string]bool{
 			"snapshots":      s.Snapshot != nil,
 			"config_secrets": s.Secrets != nil,
+			"vault":          s.Secrets != nil,
 			"templates":      s.TemplatesDir != "",
 			"forward_auth":   s.Auth != nil,
 		},

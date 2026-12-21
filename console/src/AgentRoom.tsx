@@ -4,6 +4,7 @@ import { modelName } from './aiOptions'
 import { api, AgentAttachment, AgentInstance, AgentMessageRow, AgentStep, ModelProvider } from './api'
 import { AgentMessage } from './AgentMessage'
 import { Icon } from './design/Icon'
+import { VaultAccess } from './VaultAccess'
 import { StatusPill } from './design/kit'
 import { Bot, moodFor } from './design/Bot'
 import { Avatar } from './design/Avatar'
@@ -281,6 +282,7 @@ export function AgentRoom({
           </span>
         </div>
         <div className="agent-room-actions">
+          <VaultAccess principal={{ kind: 'agent', id: agent.id, label: agent.name }} />
           {running || agent.status === 'starting' ? (
             <button className="text-button" disabled={busy} onClick={() => void act(() => api.stopAgentInstance(agent.id))}>
               Pause

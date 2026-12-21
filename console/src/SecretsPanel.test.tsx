@@ -7,6 +7,9 @@ const api = vi.hoisted(() => ({
   createConfig: vi.fn(),
   patchConfig: vi.fn(),
   deleteConfig: vi.fn(),
+  listVault: vi.fn(),
+  setVaultAccess: vi.fn(),
+  createVaultItem: vi.fn(),
 }))
 vi.mock('./api', () => ({ api }))
 
@@ -37,6 +40,7 @@ describe('SecretsPanel', () => {
     api.createConfig.mockResolvedValue({})
     api.patchConfig.mockResolvedValue({})
     api.deleteConfig.mockResolvedValue({})
+    api.listVault.mockResolvedValue([])
   })
 
   it('never shows a secret value, but shows a variable', async () => {
@@ -45,6 +49,14 @@ describe('SecretsPanel', () => {
     expect(await screen.findByText('STRIPE_KEY')).toBeTruthy()
     expect(screen.getByText('•••••••• · Secret')).toBeTruthy()
     expect(screen.getByText('My shop')).toBeTruthy()
+  })
+
+  it('points shared keys to the Vault and says what runtime access does', async () => {
+    api.listConfig.mockResolvedValue([{ ...secret, access_policy: 'runtime_access' }])
+    open()
+    await screen.findByText('STRIPE_KEY')
+    expect(screen.getByText('Settings → Vault').getAttribute('href')).toBe('#/settings/vault')
+    expect(screen.getByText(/your app’s processes get it as an environment variable/)).toBeTruthy()
   })
 
   it('adds a new value with a trimmed name', async () => {

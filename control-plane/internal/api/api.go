@@ -365,6 +365,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PATCH /v1/apps/{id}/config/{key}", s.observe("PATCH /v1/apps/{id}/config/{key}", s.v1PatchAppConfig))
 	mux.HandleFunc("DELETE /v1/apps/{id}/config/{key}", s.observe("DELETE /v1/apps/{id}/config/{key}", s.v1DeleteAppConfig))
 
+	// The Vault: passwords and keys, used only where the person allows it.
+	mux.HandleFunc("GET /v1/vault", s.observe("GET /v1/vault", s.v1ListVault))
+	mux.HandleFunc("POST /v1/vault", s.observe("POST /v1/vault", s.v1CreateVaultItem))
+	mux.HandleFunc("PATCH /v1/vault/{name}", s.observe("PATCH /v1/vault/{name}", s.v1PatchVaultItem))
+	mux.HandleFunc("DELETE /v1/vault/{name}", s.observe("DELETE /v1/vault/{name}", s.v1DeleteVaultItem))
+	mux.HandleFunc("PUT /v1/vault/{name}/access", s.observe("PUT /v1/vault/{name}/access", s.v1SetVaultAccess))
+
 	// Snapshots-as-templates.
 	mux.HandleFunc("POST /v1/snapshots", s.observe("POST /v1/snapshots", s.v1CreateSnapshot))
 	mux.HandleFunc("GET /v1/snapshots", s.observe("GET /v1/snapshots", s.v1ListSnapshots))
