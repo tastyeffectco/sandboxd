@@ -11,7 +11,9 @@ may use it. Nothing can use an item until you allow it.
 
 - a **name**, written like a setting: capital letters, digits and underscores
   (`OPENAI_API_KEY`). It is unique in your Vault and it is the name an app
-  sees the value under;
+  sees the value under. Names an app's own environment relies on (`PATH`,
+  `HOME`, `LD_PRELOAD`, `NODE_OPTIONS`, `RUNTIMED_…` and a few more) are
+  refused, so an item can never replace them;
 - the **value** (the key or password). sandboxd stores it encrypted and never
   shows it again, not in the console, not in the API, not in logs;
 - a short **description**, and for a login an optional **username** and
