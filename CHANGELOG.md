@@ -6,6 +6,19 @@ All notable changes to sandboxd are documented here. The format is based on
 patch** — each lands the meaningful changes merged since the last one — and a
 **minor bump marks a milestone** release).
 
+## [0.3.30] — 2026-12-23
+
+* docs(adr): brains, app actions, and operator agents by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/144
+* chore(desktop): install engine v0.3.29 (desktop 0.3.29) by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/252
+* chore(daily): README docs links: no more App Store, add Free apps by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/253
+* chore(daily): vault.md says system variable names are refused by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/254
+* chore(daily): tests for the Vault name helpers by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/255
+* docs(readme): remove the maintainer line by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/257
+* Talk instead of typing: local voice dictation with Cactus by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/256
+
+
+**Full Changelog**: https://github.com/tastyeffectco/sandboxd/compare/v0.3.29...v0.3.30
+
 ## [0.3.29] — 2026-12-21
 
 * feat(console,desktop): light theme and Appearance setting by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/211
