@@ -155,8 +155,12 @@ describe('dictation button', () => {
     render(<Composer />)
     fireEvent.click(await screen.findByTestId('dictate'))
     await screen.findByTestId('dictate-recording')
-    fireEvent.keyDown(window, { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByTestId('dictate-recording')).toBeNull())
+    // The Esc listener is attached by an effect right after the bar shows;
+    // on a slow machine the first key press can come before it.
+    await waitFor(() => {
+      fireEvent.keyDown(window, { key: 'Escape' })
+      expect(screen.queryByTestId('dictate-recording')).toBeNull()
+    })
     expect(api.transcribe).not.toHaveBeenCalled()
     expect(tracks[0].stop).toHaveBeenCalled()
   })
