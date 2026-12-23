@@ -27,6 +27,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -460,7 +461,7 @@ func (m *Manager) Transcribe(ctx context.Context, wav []byte, language string) (
 	}
 	rctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	args := []string{"--model", m.path(m.Model), "--audio", f.Name()}
+	args := []string{"--model", m.path(m.Model), "--audio", f.Name(), "--threads", strconv.Itoa(runnerThreads(runtime.NumCPU()))}
 	if l := NormalizeLanguage(language); l != "" {
 		args = append(args, "--audio-language", l)
 	}
@@ -529,4 +530,20 @@ func (l *limitedBuffer) Write(p []byte) (int, error) {
 		}
 	}
 	return len(p), nil
+}
+
+// runnerThreads is the worker count passed to the runner. Its own default
+// can pick every logical CPU, and on an x86 laptop under WSL (12 logical
+// CPUs, hyper-threaded) that made decoding crawl: 6 tokens/s and ~11 s per
+// clip, against ~105 tokens/s and ~2.8 s with 4 threads. Half the logical
+// CPUs (roughly the physical cores), between 1 and 4.
+func runnerThreads(cpus int) int {
+	t := cpus / 2
+	if t < 1 {
+		t = 1
+	}
+	if t > 4 {
+		t = 4
+	}
+	return t
 }

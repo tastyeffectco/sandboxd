@@ -266,8 +266,11 @@ func TestTranscribe(t *testing.T) {
 		t.Fatalf("result = %+v", res)
 	}
 	args, _ := os.ReadFile(filepath.Join(m.Dir, "FAKE_ARGS"))
-	if strings.Contains(string(args), "--audio-language") || strings.Contains(string(args), "--threads") {
+	if strings.Contains(string(args), "--audio-language") {
 		t.Fatalf("unexpected args: %s", args)
+	}
+	if !strings.Contains(string(args), "--threads ") {
+		t.Fatalf("thread count not passed (the runner's default was ~4x slower on a WSL laptop): %s", args)
 	}
 	if !strings.Contains(string(args), "--model "+filepath.Join(m.Dir, m.Model.Name)) {
 		t.Fatalf("model not passed: %s", args)
@@ -353,5 +356,13 @@ func TestNormalizeLanguageAndIsWAV(t *testing.T) {
 	}
 	if !IsWAV(wav) || IsWAV([]byte("RIFF")) || IsWAV([]byte("RIFF\x00\x00\x00\x00AVI LIST")) {
 		t.Fatal("IsWAV")
+	}
+}
+
+func TestRunnerThreadsStaysBetweenOneAndFour(t *testing.T) {
+	for cpus, want := range map[int]int{1: 1, 2: 1, 4: 2, 8: 4, 12: 4, 64: 4} {
+		if got := runnerThreads(cpus); got != want {
+			t.Errorf("runnerThreads(%d) = %d, want %d", cpus, got, want)
+		}
 	}
 }
