@@ -11,6 +11,7 @@ import { ProjectIcon } from './design/ProjectIcon'
 import { catalogIdOf } from './catalog'
 import { AgentMessage } from './AgentMessage'
 import { Dialog } from './design/Dialog'
+import { DictateButton } from './Dictate'
 import { attachmentPath, fileSize, MAX_FILE_BYTES, MAX_FILES, splitAttachments, withAttachments } from './chatAttachments'
 
 // The workspace runs but its task runner is not answering yet (just started).
@@ -95,6 +96,7 @@ export function AgentChat({
     [],
   )
   const picker = useRef<HTMLInputElement>(null)
+  const promptBox = useRef<HTMLTextAreaElement>(null)
   const uploading = files.some((f) => !f.path)
   const submitting = useRef(false)
   const initialSent = useRef(false)
@@ -680,6 +682,7 @@ export function AgentChat({
           data-testid="chat-file-input"
         />
         <textarea
+          ref={promptBox}
           id="chat-prompt"
           aria-label="Message the agent"
           value={text}
@@ -706,6 +709,7 @@ export function AgentChat({
           >
             <Icon name="plus" size={16} />
           </button>
+          <DictateButton textarea={promptBox} value={text} onChange={setText} />
           <span>Enter to send · Shift + Enter for a new line</span>
           {active ? (
             <Btn disabled={!active.id} onClick={() => void cancel()} type="button">

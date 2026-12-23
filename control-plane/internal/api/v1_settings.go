@@ -150,6 +150,7 @@ func (s *Server) v1GetSettings(w http.ResponseWriter, _ *http.Request) {
 			"vault":          s.Secrets != nil,
 			"templates":      s.TemplatesDir != "",
 			"forward_auth":   s.Auth != nil,
+			"dictation":      s.dictationAvailable(),
 		},
 	}
 	if s.Live != nil {

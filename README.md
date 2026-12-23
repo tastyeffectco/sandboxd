@@ -42,7 +42,6 @@
 ---
 
 <p align="center">
-  Maintained by Abdelouahed El Kasri. sandboxd is the infrastructure under uPilote and Yalla Sawi.<br/>
   <a href="https://sandboxd.io">https://sandboxd.io</a>
 </p>
 
@@ -140,6 +139,11 @@ flowchart LR
 - **🔐 One vault for your keys.** Keep passwords and API keys in one place and
   say which apps and agents may use each one; apps get them as settings, agents
   ask and are refused until you allow it. [The Vault →](docs/vault.md)
+- **🎙️ Talk instead of typing.** A microphone button in every chat: speak, and
+  your words are written into the box. It runs on your own computer with
+  [Cactus](https://github.com/cactus-compute/cactus) (English, French, German,
+  Spanish, Italian, Dutch, Polish); the recording never leaves it.
+  [Dictation →](docs/dictation.md)
 - **🚀 Keep what you build.** The code is yours: push it to your own Git
   repository or run it on your own server.
 

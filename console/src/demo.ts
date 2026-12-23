@@ -78,7 +78,7 @@ const settings = {
   egress: { mode: 'disabled' },
   agents: { providers: ['opencode', 'pi', 'claude-code'], default_models: {}, default_ai: { agent: 'opencode', provider: 'demo-openrouter', model: 'deepseek/deepseek-v4-pro' } },
   presets,
-  capabilities: { snapshots: true, config_secrets: true, templates: false, forward_auth: true, vault: true },
+  capabilities: { snapshots: true, config_secrets: true, templates: false, forward_auth: true, vault: true, dictation: true },
   editable: ['lifecycle.idle_reap_enabled', 'lifecycle.idle_threshold_seconds', 'lifecycle.keepalive_max_seconds'],
 }
 
@@ -175,6 +175,8 @@ const manifest = {
   effective: { web: { command: 'pnpm exec vite --host 0.0.0.0 --port 3000', port: 3000, health_path: '/' }, workers: [] },
 }
 
+export const DEMO_DICTATION = 'Add a dark mode switch to the top right corner.'
+
 const READ_ONLY = { error: { message: 'This is a read-only demo — install sandboxd to run it for real:  curl -fsSL https://raw.githubusercontent.com/tastyeffectco/sandboxd/main/install.sh | bash' } }
 
 function match(p: string, re: RegExp) { return re.test(p) }
@@ -194,7 +196,12 @@ function route(method: string, url: string): { status: number; body?: unknown; t
   // Opening Home asks the engine for the sandboxd agent's project; that is the
   // one write the demo answers, with the sample project.
   if (method === 'POST' && match(u, /\/v1\/assistant$/)) return { status: 200, body: { app_id: ASSISTANT_ID } }
+  // Dictation: the demo writes down a canned sentence so the mic can be tried.
+  if (method === 'POST' && match(u, /\/v1\/transcribe$/))
+    return { status: 200, body: { text: DEMO_DICTATION, language: 'en' } }
   if (isWrite) return { status: 403, body: READ_ONLY }
+  if (match(u, /\/v1\/dictation$/))
+    return { status: 200, body: { status: 'ready', languages: ['en', 'de', 'fr', 'es', 'it', 'nl', 'pl'], download_bytes: 18000000 } }
 
   // Auth is disabled in the demo, but report authenticated so the gate passes.
   if (match(u, /\/v1\/auth\/status$/)) return { status: 200, body: { enabled: false, authenticated: true, password_set: true } }

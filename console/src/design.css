@@ -3976,6 +3976,110 @@ select.agent-model {
 .chat-composer footer > span {
   flex: 1;
 }
+
+/* Dictation: the mic next to the attach button, and its little notes. */
+.dictate {
+  position: relative;
+  display: inline-flex;
+  flex: none !important;
+}
+.dictate-button.recording {
+  color: var(--bad);
+  border-color: rgb(var(--bad-rgb) / 0.6);
+  background: rgb(var(--bad-rgb) / 0.12);
+}
+.dictate-pill,
+.dictate-note {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--r);
+  border: 1px solid var(--border-strong);
+  background: var(--raised);
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  box-shadow: 0 10px 30px -12px rgb(var(--shade) / 0.5);
+}
+.dictate-pill small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.dictate-note {
+  flex-direction: column;
+  align-items: flex-start;
+  white-space: normal;
+  width: min(300px, calc(100vw - 32px));
+}
+.dictate-note .dictate-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.dictate-note[role='alert'] {
+  padding-right: 28px;
+}
+.dictate-problem {
+  color: var(--bad-fg, var(--bad));
+}
+.dictate-actions {
+  display: flex;
+  gap: 12px;
+  align-self: flex-end;
+  align-items: center;
+}
+.dictate-download {
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dictate-download:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.dictate-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--bad);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.dictate-level {
+  width: 44px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(var(--tint) / 0.12);
+  overflow: hidden;
+}
+.dictate-level > span {
+  display: block;
+  height: 100%;
+  background: var(--bad);
+  transform-origin: left;
+  transition: transform 0.12s linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dictate-dot {
+    animation: none;
+  }
+}
 .message-files {
   display: flex;
   flex-wrap: wrap;

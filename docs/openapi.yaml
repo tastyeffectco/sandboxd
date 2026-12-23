@@ -22,6 +22,7 @@ tags:
   - name: snapshots
   - name: agents
   - name: vault
+  - name: dictation
 
 paths:
   /version:
@@ -560,6 +561,104 @@ paths:
                   presets:
                     type: array
                     items: { $ref: "#/components/schemas/Preset" }
+
+  /v1/dictation:
+    get:
+      operationId: getDictation
+      tags: [dictation]
+      summary: Whether voice dictation is ready (local speech-to-text, see docs/dictation.md)
+      description: >
+        Dictation runs on this machine with Cactus and the Whistle model. They
+        are a one-time download (about 18 MB) fetched on first use; until then
+        status is not_downloaded.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DictationStatus" }
+        "501":
+          description: Dictation isn't available on this platform.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /v1/dictation/prepare:
+    post:
+      operationId: prepareDictation
+      tags: [dictation]
+      summary: Start the one-time dictation download in the background (idempotent)
+      responses:
+        "202":
+          description: Download started, running or already done.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DictationStatus" }
+        "501":
+          description: Dictation isn't available on this platform.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /v1/transcribe:
+    post:
+      operationId: transcribe
+      tags: [dictation]
+      summary: Turn a WAV recording into text, on this machine
+      description: >
+        The body is the recording as a RIFF WAV file (8/16/24/32-bit PCM or
+        float, any channels and sample rate; at most 25 MB). If the dictation
+        files are not downloaded yet, they are fetched first, so the first call
+        can take a few seconds. The audio and the text are never stored, logged
+        or sent anywhere; the audit trail records only the byte count.
+      parameters:
+        - in: query
+          name: language
+          required: false
+          description: >
+            Force the language (en, de, fr, es, it, nl, pl; a region suffix like
+            en-US is accepted). Omitted or anything else: detected.
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          audio/wav:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: The text.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  text: { type: string }
+                  language: { type: string, description: Detected (or forced) language code. }
+        "400":
+          description: The body is not a WAV file.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: The one-time download did not finish (code dictation_not_ready).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413":
+          description: The recording is larger than 25 MB.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500":
+          description: The recording could not be transcribed (code transcription_failed).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "501":
+          description: Dictation isn't available on this platform.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 
   /v1/apps:
     get:
@@ -2263,10 +2362,24 @@ components:
         capabilities:
           type: object
           additionalProperties: { type: boolean }
+          description: "Feature flags, e.g. snapshots, vault, templates, forward_auth, dictation (local voice dictation is available: linux amd64/arm64)."
         editable:
           type: array
           items: { type: string }
           description: "Dotted names of the fields PATCH accepts (lifecycle.*, agents.default_models, agents.time_zone, agents.default_ai); null when settings are not editable on this instance."
+    DictationStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [not_downloaded, downloading, ready, failed]
+        languages:
+          type: array
+          items: { type: string }
+          description: Languages Whistle understands (en, de, fr, es, it, nl, pl).
+        download_bytes: { type: integer, description: Size of the one-time download. }
+        downloaded_bytes: { type: integer, description: Bytes fetched so far (progress while downloading). }
+        error: { type: string, description: Plain-language message when status is failed. }
     DefaultAI:
       type: object
       description: >

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { installDemo } from './demo'
+import { DEMO_DICTATION, installDemo } from './demo'
 
 // The static demo (sandboxd.io/demo) answers every /v1 call from fixtures and
 // refuses writes, so it can never reach or change a real engine.
@@ -54,6 +54,16 @@ describe('demo mode fetch', () => {
     expect(items.map((i) => i.name)).toEqual(['OPENAI_API_KEY', 'TELEGRAM_BOT_TOKEN'])
     expect(items.every((i) => i.value === undefined)).toBe(true)
     expect(items[0].access.agents).toContain('sandboxd-assistant')
+  })
+
+  it('shows the dictation button and writes down a sample sentence', async () => {
+    const { capabilities } = (await (await fetch('/v1/settings')).json()) as { capabilities: Record<string, boolean> }
+    expect(capabilities.dictation).toBe(true)
+    expect(await (await fetch('/v1/dictation')).json()).toMatchObject({ status: 'ready' })
+    const res = await fetch('/v1/transcribe', { method: 'POST' })
+    expect(res.ok).toBe(true)
+    expect(((await res.json()) as { text: string }).text).toBe(DEMO_DICTATION)
+    expect(passthrough).not.toHaveBeenCalled()
   })
 
   it('reports signed in so the console opens without a password', async () => {
