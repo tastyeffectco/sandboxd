@@ -153,6 +153,9 @@ export function DictateButton({
         setNote('Stopped at 2 minutes, the longest one dictation can be.')
         void finish()
       },
+      onSilence: () => {
+        if (recorder.current === r) void finish()
+      },
     })
     recorder.current = r
     try {
@@ -266,7 +269,7 @@ export function DictateButton({
   if (!shown) return null
   const recording = phase === 'recording'
   const busy = ['checking', 'downloading', 'starting', 'transcribing'].includes(phase)
-  const title = recording ? 'Stop and write it down' : phase === 'transcribing' ? 'Writing it down…' : 'Dictate'
+  const title = recording ? 'Done, write it down' : phase === 'transcribing' ? 'Writing it down…' : 'Dictate'
   return (
     <span className="dictate">
       <button
@@ -279,7 +282,7 @@ export function DictateButton({
         aria-pressed={recording}
         data-testid={testId}
       >
-        <Icon name={recording ? 'stop' : 'mic'} size={size} />
+        <Icon name={recording ? 'check' : 'mic'} size={size} />
       </button>
       {recording && (
         <span className="dictate-pill" role="status" data-testid="dictate-recording">
@@ -288,7 +291,16 @@ export function DictateButton({
           <span className="dictate-level" aria-hidden="true">
             <span style={{ transform: `scaleX(${Math.min(1, level * 4)})` }} />
           </span>
-          <small>Click to stop · Esc to cancel</small>
+          <small>Pause to finish · Esc to cancel</small>
+          <button
+            type="button"
+            className="dictate-done"
+            onClick={() => void finish()}
+            title="Done, write it down"
+            data-testid="dictate-done"
+          >
+            <Icon name="check" size={14} /> Done
+          </button>
         </span>
       )}
       {phase === 'transcribing' && (

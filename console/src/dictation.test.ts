@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { downsample, encodeWav, hasVoice, insertAt, micError, rms } from './dictation'
+import { downsample, encodeWav, hasVoice, insertAt, micError, rms, silenceDetector } from './dictation'
 
 const ascii = (view: DataView, offset: number, length: number) =>
   String.fromCharCode(...Array.from({ length }, (_, i) => view.getUint8(offset + i)))
@@ -93,5 +93,23 @@ describe('hasVoice', () => {
   it('hears a voice-level sound that lasts a quarter of a second or more', () => {
     expect(hasVoice(tone(0.5, 0.1))).toBe(true)
     expect(hasVoice(tone(0.1, 0.1))).toBe(false)
+  })
+})
+
+describe('silenceDetector', () => {
+  const chunk = (amp: number) => new Float32Array(1600).fill(amp) // 100 ms at 16 kHz
+  it('finishes only after speech followed by two seconds of quiet', () => {
+    const done = silenceDetector(16000)
+    for (let i = 0; i < 30; i++) expect(done(chunk(0))).toBe(false) // never spoke
+    for (let i = 0; i < 5; i++) expect(done(chunk(0.2))).toBe(false)
+    for (let i = 0; i < 19; i++) expect(done(chunk(0))).toBe(false)
+    expect(done(chunk(0))).toBe(true)
+  })
+  it('a short pause in the middle of a sentence does not finish', () => {
+    const done = silenceDetector(16000)
+    for (let i = 0; i < 5; i++) done(chunk(0.2))
+    for (let i = 0; i < 10; i++) expect(done(chunk(0))).toBe(false)
+    done(chunk(0.2))
+    for (let i = 0; i < 19; i++) expect(done(chunk(0))).toBe(false)
   })
 })

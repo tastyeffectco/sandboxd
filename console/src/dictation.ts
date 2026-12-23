@@ -127,6 +127,24 @@ export function hasVoice(samples: Float32Array, rate = DICTATION_RATE): boolean 
   return false
 }
 
+// Watches the microphone chunks and says when someone has spoken and then
+// been quiet for `silenceMs`: that is when a dictation finishes by itself.
+export const SILENCE_MS = 2000
+export function silenceDetector(rate: number, silenceMs = SILENCE_MS) {
+  let spokenMs = 0
+  let quietMs = 0
+  return (chunk: Float32Array): boolean => {
+    const ms = (chunk.length / rate) * 1000
+    if (rms(chunk) >= VOICE_LEVEL) {
+      spokenMs += ms
+      quietMs = 0
+      return false
+    }
+    quietMs += ms
+    return spokenMs >= 250 && quietMs >= silenceMs
+  }
+}
+
 export class NothingHeard extends Error {
   constructor() {
     super("I didn't catch anything. Try again a bit closer to the microphone.")
@@ -144,7 +162,12 @@ export interface Recorder {
 
 // One recording. Uses a ScriptProcessor: an AudioWorklet module would need a
 // script URL the desktop app's content policy does not allow.
-export function createRecorder({ maxMs = MAX_DICTATION_MS, onLimit }: { maxMs?: number; onLimit?: () => void } = {}) {
+export function createRecorder({
+  maxMs = MAX_DICTATION_MS,
+  onLimit,
+  silenceMs = SILENCE_MS,
+  onSilence,
+}: { maxMs?: number; onLimit?: () => void; silenceMs?: number; onSilence?: () => void } = {}) {
   let stream: MediaStream | null = null
   let context: AudioContext | null = null
   let source: MediaStreamAudioSourceNode | null = null
@@ -193,10 +216,16 @@ export function createRecorder({ maxMs = MAX_DICTATION_MS, onLimit }: { maxMs?: 
       rate = context.sampleRate
       source = context.createMediaStreamSource(stream)
       processor = context.createScriptProcessor(4096, 1, 1)
+      const quietAfterSpeech = silenceDetector(rate, silenceMs)
+      let saidDone = false
       processor.onaudioprocess = (e) => {
         const chunk = new Float32Array(e.inputBuffer.getChannelData(0))
         chunks.push(chunk)
         current = rms(chunk)
+        if (!saidDone && onSilence && quietAfterSpeech(chunk)) {
+          saidDone = true
+          onSilence()
+        }
       }
       source.connect(processor)
       processor.connect(context.destination)

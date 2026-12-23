@@ -4380,3 +4380,22 @@ select.agent-model {
     display: none;
   }
 }
+
+.dictate-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--bg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dictate-done:hover {
+  opacity: 0.85;
+}

@@ -96,7 +96,7 @@ describe('dictation button', () => {
     fireEvent.click(await screen.findByTestId('dictate'))
     await screen.findByTestId('dictate-recording')
     expect(getUserMedia).toHaveBeenCalledWith(expect.objectContaining({ video: false }))
-    expect(screen.getByTitle('Stop and write it down')).toBeTruthy()
+    expect(screen.getAllByTitle('Done, write it down').length).toBe(2) // the mic button and the pill's Done
     speak()
     fireEvent.click(screen.getByTestId('dictate'))
     await waitFor(() => expect(box.value).toBe('Hello there world'))
@@ -106,6 +106,37 @@ describe('dictation button', () => {
     expect(tracks[0].stop).toHaveBeenCalled() // the microphone is released
     await waitFor(() => expect(document.activeElement).toBe(box))
     expect(box.selectionStart).toBe(11)
+  })
+
+  it('finishes with the Done button in the pill', async () => {
+    render(<Composer />)
+    fireEvent.click(await screen.findByTestId('dictate'))
+    await screen.findByTestId('dictate-recording')
+    speak()
+    fireEvent.click(screen.getByTestId('dictate-done'))
+    await waitFor(() => expect((screen.getByTestId('box') as HTMLTextAreaElement).value).toBe('there'))
+  })
+
+  it('writes the words by itself after two seconds of quiet following speech', async () => {
+    render(<Composer />)
+    fireEvent.click(await screen.findByTestId('dictate'))
+    await screen.findByTestId('dictate-recording')
+    const quiet = () =>
+      act(() => {
+        processors[processors.length - 1].onaudioprocess!({
+          inputBuffer: { getChannelData: () => new Float32Array(48000) },
+        })
+      })
+    quiet() // quiet before speaking never finishes
+    quiet()
+    quiet()
+    expect(api.transcribe).not.toHaveBeenCalled()
+    speak()
+    quiet()
+    expect(api.transcribe).not.toHaveBeenCalled()
+    quiet()
+    await waitFor(() => expect((screen.getByTestId('box') as HTMLTextAreaElement).value).toBe('there'))
+    expect(api.transcribe).toHaveBeenCalledTimes(1)
   })
 
   it('cancels with Esc', async () => {
