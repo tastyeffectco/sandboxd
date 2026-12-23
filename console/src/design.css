@@ -4368,3 +4368,15 @@ select.agent-model {
   color: var(--accent);
   background: rgb(var(--accent-rgb) / 0.1);
 }
+
+/* Keep the recording pill inside narrow chats (an app's side chat): the
+   composer is the size container, and below 460px the hint goes away. */
+.chat-composer,
+.agent-composer {
+  container-type: inline-size;
+}
+@container (max-width: 460px) {
+  .dictate-pill small {
+    display: none;
+  }
+}

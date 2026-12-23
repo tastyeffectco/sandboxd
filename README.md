@@ -110,7 +110,7 @@ flowchart LR
     <td width="50%" valign="top"><img alt="A computer app: a focus timer" src="docs/images/readme/computer-app.webp"><br><b>Computer apps</b><br><sub>Small tools for your own computer, like this focus timer.</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img alt="Dictation: the microphone listening in the chat box" src="docs/images/readme/dictation.webp"><br><b>Talk instead of typing</b><br><sub>Click the mic and speak. Your words are written on your own computer; the recording never leaves it.</sub></td>
+    <td width="50%" valign="top"><img alt="Dictation: the microphone listening in an app chat" src="docs/images/readme/dictation.webp"><br><b>Talk instead of typing</b><br><sub>Click the mic and speak. Your words are written on your own computer; the recording never leaves it.</sub></td>
     <td width="50%" valign="top"><img alt="The Vault for passwords and API keys" src="docs/images/readme/vault.webp"><br><b>One vault for your keys</b><br><sub>Passwords and API keys in one place; you pick which apps and agents may use each one.</sub></td>
   </tr>
 </table>
