@@ -112,6 +112,21 @@ export function canDictate() {
   )
 }
 
+// Whether a recording holds something louder than room noise: at least a
+// quarter of a second of 30 ms frames above a speaking level. Speech models
+// invent words from near-silence ("Gracias, señora presidenta." from an
+// empty room on a real laptop), so quiet recordings are never sent.
+export const VOICE_LEVEL = 0.02
+export function hasVoice(samples: Float32Array, rate = DICTATION_RATE): boolean {
+  const frame = Math.max(1, Math.round(rate * 0.03))
+  const needed = Math.ceil(0.25 / 0.03)
+  let loud = 0
+  for (let i = 0; i + frame <= samples.length; i += frame) {
+    if (rms(samples.subarray(i, i + frame)) >= VOICE_LEVEL && ++loud >= needed) return true
+  }
+  return false
+}
+
 export class NothingHeard extends Error {
   constructor() {
     super("I didn't catch anything. Try again a bit closer to the microphone.")
@@ -204,7 +219,7 @@ export function createRecorder({ maxMs = MAX_DICTATION_MS, onLimit }: { maxMs?: 
         offset += c.length
       }
       const samples = downsample(all, from, DICTATION_RATE)
-      if (samples.length < MIN_SAMPLES) throw new NothingHeard()
+      if (samples.length < MIN_SAMPLES || !hasVoice(samples)) throw new NothingHeard()
       return new Blob([encodeWav(samples, DICTATION_RATE)], { type: 'audio/wav' })
     },
     cancel() {

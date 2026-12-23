@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { downsample, encodeWav, insertAt, micError, rms } from './dictation'
+import { downsample, encodeWav, hasVoice, insertAt, micError, rms } from './dictation'
 
 const ascii = (view: DataView, offset: number, length: number) =>
   String.fromCharCode(...Array.from({ length }, (_, i) => view.getUint8(offset + i)))
@@ -76,5 +76,22 @@ describe('micError', () => {
     )
     expect(micError({ name: 'NotFoundError' }).problem).toBe('missing')
     expect(micError({ name: 'NotReadableError' }).problem).toBe('busy')
+  })
+})
+
+describe('hasVoice', () => {
+  const tone = (seconds: number, amplitude: number) => {
+    const out = new Float32Array(Math.round(16000 * seconds))
+    for (let i = 0; i < out.length; i++) out[i] = amplitude * Math.sin((2 * Math.PI * 220 * i) / 16000)
+    return out
+  }
+  it('ignores silence and room noise, so nothing is invented from them', () => {
+    expect(hasVoice(new Float32Array(16000 * 3))).toBe(false)
+    const noise = new Float32Array(16000 * 3).map(() => (Math.random() - 0.5) * 0.01)
+    expect(hasVoice(noise)).toBe(false)
+  })
+  it('hears a voice-level sound that lasts a quarter of a second or more', () => {
+    expect(hasVoice(tone(0.5, 0.1))).toBe(true)
+    expect(hasVoice(tone(0.1, 0.1))).toBe(false)
   })
 })
