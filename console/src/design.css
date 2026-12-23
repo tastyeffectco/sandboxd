@@ -4399,3 +4399,89 @@ select.agent-model {
 .dictate-done:hover {
   opacity: 0.85;
 }
+
+/* The voice bar: while dictating, the chat box turns into one bar with
+   cancel, a live sound wave, stop (write it in) and send. */
+.chat-composer,
+.agent-composer {
+  position: relative;
+}
+.dictate.live {
+  position: static;
+}
+.dictate-bar {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: 18px;
+  background: var(--panel-2);
+  color: var(--fg);
+}
+.agent-composer .dictate-bar {
+  inset: 14px clamp(16px, 5vw, 64px) 20px;
+  border: 1px solid var(--border-2);
+  border-radius: 18px;
+}
+.dictate-round {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border-2);
+  background: var(--raised);
+  color: var(--fg);
+  cursor: pointer;
+}
+.dictate-round:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.dictate-send {
+  border: 0;
+  background: var(--fg);
+  color: var(--bg);
+}
+.dictate-send svg {
+  transform: rotate(-90deg);
+}
+.dictate-wave {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  overflow: hidden;
+}
+.dictate-wave > span {
+  flex: 0 0 2px;
+  border-radius: 2px;
+  background: var(--muted);
+  transition: height 0.08s linear;
+}
+.dictate-wave > span.idle {
+  height: 2px;
+  opacity: 0.35;
+}
+.dictate-time {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.dictate-writing {
+  flex: 1;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.dictate-stop svg path {
+  fill: currentColor;
+}

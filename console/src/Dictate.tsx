@@ -31,6 +31,8 @@ const progress = (s: DictationStatus | null) =>
   s?.downloaded_bytes && s.download_bytes
     ? `${Math.min(99, Math.floor((s.downloaded_bytes / s.download_bytes) * 100))}%`
     : ''
+const WAVE_BARS = 48
+
 const elapsedText = (ms: number) => {
   const s = Math.floor(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
@@ -60,6 +62,7 @@ export function DictateButton({
   const [status, setStatus] = useState<DictationStatus | null>(null)
   const [elapsed, setElapsed] = useState(0)
   const [level, setLevel] = useState(0)
+  const [wave, setWave] = useState<number[]>([])
   const recorder = useRef<Recorder | null>(null)
   const alive = useRef(true)
   const latest = useRef(value)
@@ -92,10 +95,13 @@ export function DictateButton({
   // While recording: the clock, the level, and Esc to cancel.
   useEffect(() => {
     if (phase !== 'recording') return
+    setWave([])
     const tick = setInterval(() => {
+      const now = recorder.current?.level() || 0
       setElapsed(recorder.current?.elapsed() || 0)
-      setLevel(recorder.current?.level() || 0)
-    }, 150)
+      setLevel(now)
+      setWave((w) => [...w.slice(-(WAVE_BARS - 1)), now])
+    }, 90)
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.preventDefault()
@@ -170,7 +176,7 @@ export function DictateButton({
     setPhase('recording')
   }
 
-  const finish = async () => {
+  const finish = async (send = false) => {
     const r = recorder.current
     if (!r) return
     recorder.current = null
@@ -182,6 +188,8 @@ export function DictateButton({
       if (!text?.trim()) throw new NothingHeard()
       setPhase('idle')
       insert(text)
+      // The arrow in the voice bar: write it in and send it, like Enter.
+      if (send) setTimeout(() => textarea.current?.form?.requestSubmit(), 60)
     } catch (e) {
       // The speech model went missing since: offer the download again.
       if ((e as { status?: number }).status === 409 && alive.current) {
@@ -269,9 +277,9 @@ export function DictateButton({
   if (!shown) return null
   const recording = phase === 'recording'
   const busy = ['checking', 'downloading', 'starting', 'transcribing'].includes(phase)
-  const title = recording ? 'Done, write it down' : phase === 'transcribing' ? 'Writing it down…' : 'Dictate'
+  const title = recording ? 'Stop and write it in the box' : phase === 'transcribing' ? 'Writing it down…' : 'Dictate'
   return (
-    <span className="dictate">
+    <span className={`dictate${recording || phase === 'transcribing' ? ' live' : ''}`}>
       <button
         type="button"
         className={`composer-attach dictate-button${recording ? ' recording' : ''}`}
@@ -282,30 +290,64 @@ export function DictateButton({
         aria-pressed={recording}
         data-testid={testId}
       >
-        <Icon name={recording ? 'check' : 'mic'} size={size} />
+        <Icon name={recording ? 'stop' : 'mic'} size={size} />
       </button>
-      {recording && (
-        <span className="dictate-pill" role="status" data-testid="dictate-recording">
-          <span className="dictate-dot" aria-hidden="true" />
-          <span>Listening {elapsedText(elapsed)}</span>
-          <span className="dictate-level" aria-hidden="true">
-            <span style={{ transform: `scaleX(${Math.min(1, level * 4)})` }} />
-          </span>
-          <small>Pause to finish · Esc to cancel</small>
+      {(recording || phase === 'transcribing') && (
+        <span
+          className="dictate-bar"
+          role="status"
+          data-testid={recording ? 'dictate-recording' : 'dictate-transcribing'}
+        >
           <button
             type="button"
-            className="dictate-done"
+            className="dictate-round"
+            onClick={() => cancel()}
+            title="Cancel (Esc)"
+            aria-label="Cancel"
+            disabled={!recording}
+            data-testid="dictate-cancel"
+          >
+            <Icon name="close" size={16} />
+          </button>
+          {recording ? (
+            <span className="dictate-wave" aria-label={`Listening ${elapsedText(elapsed)}`}>
+              {Array.from({ length: WAVE_BARS }, (_, i) => {
+                const v = wave[i - (WAVE_BARS - wave.length)]
+                return (
+                  <span
+                    key={i}
+                    className={v === undefined ? 'idle' : ''}
+                    style={v === undefined ? undefined : { height: `${Math.max(6, Math.min(100, v * 600))}%` }}
+                  />
+                )
+              })}
+            </span>
+          ) : (
+            <span className="dictate-writing">Writing it down…</span>
+          )}
+          {recording && <span className="dictate-time">{elapsedText(elapsed)}</span>}
+          <button
+            type="button"
+            className="dictate-round dictate-stop"
             onClick={() => void finish()}
-            title="Done, write it down"
+            title="Stop and write it in the box"
+            aria-label="Stop and write it in the box"
+            disabled={!recording}
             data-testid="dictate-done"
           >
-            <Icon name="check" size={14} /> Done
+            <Icon name="stop" size={14} />
           </button>
-        </span>
-      )}
-      {phase === 'transcribing' && (
-        <span className="dictate-pill" role="status" data-testid="dictate-transcribing">
-          Writing it down…
+          <button
+            type="button"
+            className="dictate-round dictate-send"
+            onClick={() => void finish(true)}
+            title="Send"
+            aria-label="Send"
+            disabled={!recording}
+            data-testid="dictate-send"
+          >
+            <Icon name="arrow" size={16} />
+          </button>
         </span>
       )}
       {(phase === 'setup' || phase === 'downloading') && (

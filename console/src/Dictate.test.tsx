@@ -96,7 +96,7 @@ describe('dictation button', () => {
     fireEvent.click(await screen.findByTestId('dictate'))
     await screen.findByTestId('dictate-recording')
     expect(getUserMedia).toHaveBeenCalledWith(expect.objectContaining({ video: false }))
-    expect(screen.getAllByTitle('Done, write it down').length).toBe(2) // the mic button and the pill's Done
+    expect(screen.getAllByTitle('Stop and write it in the box').length).toBe(2) // the mic button and the bar's stop
     speak()
     fireEvent.click(screen.getByTestId('dictate'))
     await waitFor(() => expect(box.value).toBe('Hello there world'))
@@ -108,7 +108,19 @@ describe('dictation button', () => {
     expect(box.selectionStart).toBe(11)
   })
 
-  it('finishes with the Done button in the pill', async () => {
+  it('sends at once with the arrow in the voice bar', async () => {
+    const submit = vi.fn((e: Event) => e.preventDefault())
+    render(<Composer />)
+    document.querySelector('form')!.addEventListener('submit', submit)
+    fireEvent.click(await screen.findByTestId('dictate'))
+    await screen.findByTestId('dictate-recording')
+    speak()
+    fireEvent.click(screen.getByTestId('dictate-send'))
+    await waitFor(() => expect((screen.getByTestId('box') as HTMLTextAreaElement).value).toBe('there'))
+    await waitFor(() => expect(submit).toHaveBeenCalled())
+  })
+
+  it('finishes with the stop button in the voice bar', async () => {
     render(<Composer />)
     fireEvent.click(await screen.findByTestId('dictate'))
     await screen.findByTestId('dictate-recording')
