@@ -42,7 +42,6 @@
 ---
 
 <p align="center">
-  Maintained by Abdelouahed El Kasri. sandboxd is the infrastructure under uPilote and Yalla Sawi.<br/>
   <a href="https://sandboxd.io">https://sandboxd.io</a>
 </p>
 
