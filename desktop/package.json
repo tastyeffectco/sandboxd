@@ -40,7 +40,12 @@
         "zip"
       ],
       "hardenedRuntime": true,
-      "icon": "build/icon.icns"
+      "icon": "build/icon.icns",
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "sandboxd uses the microphone only when you click Dictate, and the recording never leaves this computer."
+      }
     },
     "win": {
       "target": [

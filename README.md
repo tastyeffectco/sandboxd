@@ -105,7 +105,17 @@ flowchart LR
     <td width="50%" valign="top"><img alt="Free apps" src="docs/images/readme/free-apps.webp"><br><b>Free apps</b><br><sub>Excalidraw, draw.io, Uptime Kuma and many more, installed in one click.</sub></td>
     <td width="50%" valign="top"><img alt="Settings: choose your AI" src="docs/images/readme/settings-ai.webp"><br><b>Choose your AI</b><br><sub>Free to start. Add ChatGPT, Claude, OpenRouter, CometAPI or a model on your own computer.</sub></td>
   </tr>
+  <tr>
+    <td width="50%" valign="top"><img alt="A phone app, previewed in a phone frame" src="docs/images/readme/phone-app.webp"><br><b>Phone apps</b><br><sub>Ask for a phone app and try it right away, then open it on your own phone.</sub></td>
+    <td width="50%" valign="top"><img alt="A computer app: a focus timer" src="docs/images/readme/computer-app.webp"><br><b>Computer apps</b><br><sub>Small tools for your own computer, like this focus timer.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img alt="Dictation: the microphone listening in an app chat" src="docs/images/readme/dictation.webp"><br><b>Talk instead of typing</b><br><sub>Click the mic and speak. Your words are written on your own computer; the recording never leaves it.</sub></td>
+    <td width="50%" valign="top"><img alt="The Vault for passwords and API keys" src="docs/images/readme/vault.webp"><br><b>One vault for your keys</b><br><sub>Passwords and API keys in one place; you pick which apps and agents may use each one.</sub></td>
+  </tr>
 </table>
+
+<p align="center"><sub>Screenshots from the sandboxd desktop app on a Windows laptop.</sub></p>
 
 <p align="center">
   <b>▶ <a href="https://sandboxd.io/demo/">Try the live demo</a></b> · click around with sample data, nothing to install<br/>
@@ -139,6 +149,11 @@ flowchart LR
 - **🔐 One vault for your keys.** Keep passwords and API keys in one place and
   say which apps and agents may use each one; apps get them as settings, agents
   ask and are refused until you allow it. [The Vault →](docs/vault.md)
+- **🎙️ Talk instead of typing.** A microphone button in every chat: speak, and
+  your words are written into the box. It runs on your own computer with
+  [Cactus](https://github.com/cactus-compute/cactus) (English, French, German,
+  Spanish, Italian, Dutch, Polish); the recording never leaves it.
+  [Dictation →](docs/dictation.md)
 - **🚀 Keep what you build.** The code is yours: push it to your own Git
   repository or run it on your own server.
 

@@ -362,6 +362,14 @@ async function answer<T>(res: Response): Promise<T> {
   return (ct.includes('application/json') ? res.json() : (res.text() as unknown)) as Promise<T>
 }
 
+export interface DictationStatus {
+  status: 'not_downloaded' | 'downloading' | 'ready' | 'failed'
+  languages: string[]
+  download_bytes: number
+  downloaded_bytes?: number
+  error?: string
+}
+
 export interface ClaudeSignIn {
   logged_in: boolean
   method?: string
@@ -503,6 +511,17 @@ export const api = {
   listApps: () => req<{ apps: App[] }>('GET', '/v1/apps').then((r) => r.apps || []),
   listPresets: () => req<{ presets: Preset[] }>('GET', '/v1/presets').then((r) => r.presets || []),
   getSettings: () => req<Settings>('GET', '/v1/settings'),
+  // Dictation: speech to text on this computer (a one-time model download).
+  getDictation: () => req<DictationStatus>('GET', '/v1/dictation'),
+  prepareDictation: () => req<DictationStatus>('POST', '/v1/dictation/prepare'),
+  transcribe: async (wav: Blob, language = ''): Promise<{ text: string; language: string }> =>
+    answer(
+      await fetch(`/v1/transcribe${language ? `?language=${encodeURIComponent(language)}` : ''}`, {
+        method: 'POST',
+        headers: { 'content-type': 'audio/wav' },
+        body: wav,
+      }),
+    ),
   getAgentModels: (agent: string) =>
     req<{ models: { id: string; name: string; context_window?: number }[]; source: string }>(
       'GET',

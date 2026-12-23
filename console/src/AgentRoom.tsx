@@ -4,6 +4,7 @@ import { modelName } from './aiOptions'
 import { api, AgentAttachment, AgentInstance, AgentMessageRow, AgentStep, ModelProvider } from './api'
 import { AgentMessage } from './AgentMessage'
 import { Icon } from './design/Icon'
+import { DictateButton } from './Dictate'
 import { VaultAccess } from './VaultAccess'
 import { StatusPill } from './design/kit'
 import { Bot, moodFor } from './design/Bot'
@@ -100,6 +101,7 @@ export function AgentRoom({
   const [files, setFiles] = useState<Pending[]>([])
   const [dragging, setDragging] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
+  const draftBox = useRef<HTMLTextAreaElement>(null)
   const uploading = files.some((f) => !f.file)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -538,7 +540,9 @@ export function AgentRoom({
           <Icon name="plus" size={18} />
           <span className="sr-only">Attach files</span>
         </button>
+        <DictateButton textarea={draftBox} value={draft} onChange={setDraft} disabled={!running} size={18} />
         <textarea
+          ref={draftBox}
           value={draft}
           rows={1}
           onPaste={(e) => {

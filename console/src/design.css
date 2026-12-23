@@ -3976,6 +3976,110 @@ select.agent-model {
 .chat-composer footer > span {
   flex: 1;
 }
+
+/* Dictation: the mic next to the attach button, and its little notes. */
+.dictate {
+  position: relative;
+  display: inline-flex;
+  flex: none !important;
+}
+.dictate-button.recording {
+  color: var(--bad);
+  border-color: rgb(var(--bad-rgb) / 0.6);
+  background: rgb(var(--bad-rgb) / 0.12);
+}
+.dictate-pill,
+.dictate-note {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--r);
+  border: 1px solid var(--border-strong);
+  background: var(--raised);
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  box-shadow: 0 10px 30px -12px rgb(var(--shade) / 0.5);
+}
+.dictate-pill small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.dictate-note {
+  flex-direction: column;
+  align-items: flex-start;
+  white-space: normal;
+  width: min(300px, calc(100vw - 32px));
+}
+.dictate-note .dictate-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.dictate-note[role='alert'] {
+  padding-right: 28px;
+}
+.dictate-problem {
+  color: var(--bad-fg, var(--bad));
+}
+.dictate-actions {
+  display: flex;
+  gap: 12px;
+  align-self: flex-end;
+  align-items: center;
+}
+.dictate-download {
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dictate-download:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.dictate-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--bad);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.dictate-level {
+  width: 44px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(var(--tint) / 0.12);
+  overflow: hidden;
+}
+.dictate-level > span {
+  display: block;
+  height: 100%;
+  background: var(--bad);
+  transform-origin: left;
+  transition: transform 0.12s linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dictate-dot {
+    animation: none;
+  }
+}
 .message-files {
   display: flex;
   flex-wrap: wrap;
@@ -4263,4 +4367,121 @@ select.agent-model {
   border-radius: 999px;
   color: var(--accent);
   background: rgb(var(--accent-rgb) / 0.1);
+}
+
+/* Keep the recording pill inside narrow chats (an app's side chat): the
+   composer is the size container, and below 460px the hint goes away. */
+.chat-composer,
+.agent-composer {
+  container-type: inline-size;
+}
+@container (max-width: 460px) {
+  .dictate-pill small {
+    display: none;
+  }
+}
+
+.dictate-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--bg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dictate-done:hover {
+  opacity: 0.85;
+}
+
+/* The voice bar: while dictating, the chat box turns into one bar with
+   cancel, a live sound wave, stop (write it in) and send. */
+.chat-composer,
+.agent-composer {
+  position: relative;
+}
+.dictate.live {
+  position: static;
+}
+.dictate-bar {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: 18px;
+  background: var(--panel-2);
+  color: var(--fg);
+}
+.agent-composer .dictate-bar {
+  inset: 14px clamp(16px, 5vw, 64px) 20px;
+  border: 1px solid var(--border-2);
+  border-radius: 18px;
+}
+.dictate-round {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border-2);
+  background: var(--raised);
+  color: var(--fg);
+  cursor: pointer;
+}
+.dictate-round:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.dictate-send {
+  border: 0;
+  background: var(--fg);
+  color: var(--bg);
+}
+.dictate-send svg {
+  transform: rotate(-90deg);
+}
+.dictate-wave {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  overflow: hidden;
+}
+.dictate-wave > span {
+  flex: 0 0 2px;
+  border-radius: 2px;
+  background: var(--muted);
+  transition: height 0.08s linear;
+}
+.dictate-wave > span.idle {
+  height: 2px;
+  opacity: 0.35;
+}
+.dictate-time {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.dictate-writing {
+  flex: 1;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.dictate-stop svg path {
+  fill: currentColor;
 }

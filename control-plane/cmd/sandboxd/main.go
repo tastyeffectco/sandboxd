@@ -40,6 +40,7 @@ import (
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/audit"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/auth"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/authproxy"
+	"github.com/tastyeffectco/sandboxd/control-plane/internal/dictation"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/docker"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/egress"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/events"
@@ -600,7 +601,8 @@ func main() {
 			IdleReapEnabled:      idleInterval > 0,
 			IdleThresholdSeconds: int(idleThreshold.Seconds()),
 		},
-		Live: live,
+		Live:      live,
+		Dictation: dictation.New(filepath.Join(dataDir, "dictation"), log.With("component", "dictation")),
 	}
 
 	// After a wake, the app's Vault items and runtime-access config reach its

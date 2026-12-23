@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, ipcMain, shell, session, safeStorage, dialog } = require('electron')
+const { app, BrowserWindow, Menu, ipcMain, shell, session, safeStorage, dialog, systemPreferences } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs/promises')
 const { createGateway } = require('./gateway.cjs')
@@ -9,6 +9,7 @@ const openRouter = createOpenRouterSignIn({ open: (url) => shell.openExternal(ur
 const { normalizeEngineURL, externalURL } = require('./connection.cjs')
 const { createWindowsEngine, ENGINE_URL } = require('./windows-engine.cjs')
 const { signInManagedEngine } = require('./local-auth.cjs')
+const { createPermissionHandlers, macMicrophone } = require('./permissions.cjs')
 
 let window,
   gateway,
@@ -295,8 +296,15 @@ async function start() {
   // Kept across launches: agents' own apps save their setup and sign-in in
   // the browser. sandboxd's own login never lives here (the gateway holds it).
   desktopSession = session.fromPartition('persist:sandboxd')
-  desktopSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
-  desktopSession.setPermissionCheckHandler(() => false)
+  // Everything is denied, except the microphone for dictation on sandboxd's
+  // own page (never agents' apps or previews).
+  const permissions = createPermissionHandlers({
+    appOrigin: () => gateway.origin,
+    isAppWindow: (contents) => !!window && contents === window.webContents,
+    askMicrophone: macMicrophone(systemPreferences),
+  })
+  desktopSession.setPermissionRequestHandler(permissions.request)
+  desktopSession.setPermissionCheckHandler(permissions.check)
   // Cookies are shared across ports. Use a main-process-only header so a
   // local preview cannot receive the gateway capability by sharing its host.
   desktopSession.webRequest.onBeforeSendHeaders((details, callback) => {

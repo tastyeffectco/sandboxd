@@ -17,6 +17,7 @@ import (
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/agentauth"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/audit"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/auth"
+	"github.com/tastyeffectco/sandboxd/control-plane/internal/dictation"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/docker"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/egress"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/events"
@@ -201,6 +202,11 @@ type Server struct {
 	// gets this base URL + a dummy key, and the proxy injects the real bearer.
 	// Empty → legacy behaviour (credential mounted into the sandbox).
 	AgentProxyURL string
+
+	// Dictation turns voice recordings into text locally (internal/dictation).
+	// nil-safe: the dictation endpoints answer 501 and the settings
+	// capability is false when unset or on an unsupported platform.
+	Dictation *dictation.Manager
 }
 
 // agentAuthBaseMount is the in-container parent dir under which each connected
@@ -300,6 +306,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/agents/{provider}/api-key", s.observe("POST /v1/agents/{provider}/api-key", s.v1AgentAPIKey))
 	mux.HandleFunc("POST /v1/agents/{provider}/disconnect", s.observe("POST /v1/agents/{provider}/disconnect", s.v1AgentDisconnect))
 	mux.HandleFunc("GET /v1/presets", s.observe("GET /v1/presets", s.v1ListPresets))
+	mux.HandleFunc("GET /v1/dictation", s.observe("GET /v1/dictation", s.v1GetDictation))
+	mux.HandleFunc("POST /v1/dictation/prepare", s.observe("POST /v1/dictation/prepare", s.v1PrepareDictation))
+	mux.HandleFunc("POST /v1/transcribe", s.observe("POST /v1/transcribe", s.v1Transcribe))
 	mux.HandleFunc("POST /v1/git-credentials", s.observe("POST /v1/git-credentials", s.v1CreateGitCredential))
 	mux.HandleFunc("GET /v1/git-credentials", s.observe("GET /v1/git-credentials", s.v1ListGitCredentials))
 	mux.HandleFunc("DELETE /v1/git-credentials/{id}", s.observe("DELETE /v1/git-credentials/{id}", s.v1DeleteGitCredential))
