@@ -3,6 +3,16 @@
 Talk instead of typing, in any chat. Press the microphone, say what you want,
 and your words appear in the message box, ready to send.
 
+While you talk, a bar with a moving sound wave covers the message box:
+
+- **Stop talking for 2 seconds** and your words are written into the box.
+- **■** writes them in right away, so you can read them before sending.
+- **↑** writes them in and sends the message.
+- **✕** (or Esc) throws the recording away.
+
+If nothing was heard (a silent room, a muted microphone), you'll see
+"I didn't catch anything" instead of made-up words.
+
 - **It runs on your own machine.** Your voice and the text are turned into
   each other right here. Nothing is sent anywhere, nothing is stored, and
   nothing is written to any log.
@@ -10,8 +20,8 @@ and your words appear in the message box, ready to send.
   the speech model (about 18 MB). After that it works without the internet.
 - **7 languages:** English, German, French, Spanish, Italian, Dutch and
   Polish. The language is detected on its own.
-- **Fast and light:** under a second for a short message, about 40 MB of
-  memory, no graphics card needed.
+- **Fast and light:** a few seconds at most for a short message (under a
+  second on recent machines), about 40 MB of memory, no graphics card needed.
 
 If the download doesn't finish (no internet, for example), you'll see
 "Dictation needs a one-time 18 MB download and it didn't finish: check the
@@ -33,7 +43,8 @@ after a version bump the next use fetches the new files and removes the old.
 
 Each recording is written to a private temp file (`dictation/clips/`, owner
 only), transcribed by the runner (at most 60 seconds, two at a time), and
-deleted. Recordings longer than 30 seconds are handled in windows.
+deleted. The runner gets half the logical CPUs, between 1 and 4: using every
+hyper-threaded CPU made it several times slower on laptops. Recordings longer than 30 seconds are handled in windows.
 
 Available on Linux amd64 and arm64 (which includes Docker Desktop and WSL on
 Windows and Macs). `GET /v1/settings` reports `capabilities.dictation`.
