@@ -462,3 +462,89 @@ func TestProxyForwardsCodexResponsesRequests(t *testing.T) {
 		t.Error("accepted another operation")
 	}
 }
+
+func TestProxyForwardsClaudeCodeMessagesRequests(t *testing.T) {
+	s, _ := testService(t)
+	key := "upstream-only-secret"
+	var got map[string]any
+	var path, query string
+	var header http.Header
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path, query, header = r.URL.Path, r.URL.RawQuery, r.Header.Clone()
+		json.NewDecoder(r.Body).Decode(&got)
+		w.Header().Set("Content-Type", "text/event-stream")
+		io.WriteString(w, "event: message_stop\ndata: {}\n\n")
+	}))
+	defer upstream.Close()
+	// What Claude Code 2.1 sends with CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1.
+	claude := `{"model":"deepseek/deepseek-v4-pro","messages":[{"role":"user","content":"hi"}],"system":[{"type":"text","text":"s"}],` +
+		`"tools":[],"max_tokens":8192,"stream":true,"thinking":{"type":"adaptive"},"output_config":{"effort":"high"},` +
+		`"metadata":{"user_id":"{\"device_id\":\"d\"}"}}`
+	call := func(id, token, path, body string) int {
+		r := httptest.NewRequest("POST", path, strings.NewReader(body))
+		r.Header.Set("X-Api-Key", token)
+		r.Header.Set("Anthropic-Beta", "claude-code-20250219")
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		return w.Code
+	}
+
+	t.Run("anthropic format", func(t *testing.T) {
+		c, err := s.Save(context.Background(), "", Input{Name: "DeepSeek", Protocol: Anthropic, BaseURL: upstream.URL + "/anthropic/v1", APIKey: &key, Models: []Model{{ID: "deepseek/deepseek-v4-pro"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		conn, _ := s.Connection(context.Background(), c.ID, "", "http://proxy", time.Minute)
+		if code := call(c.ID, conn.Token, "/providers/"+c.ID+"/v1/messages?beta=true", claude); code != 200 {
+			t.Fatalf("claude request: %d", code)
+		}
+		if path != "/anthropic/v1/messages" || query != "beta=true" || header.Get("X-Api-Key") != key || header.Get("Authorization") != "" ||
+			header.Get("Anthropic-Beta") != "claude-code-20250219" || got["metadata"] != nil || got["output_config"] == nil {
+			t.Errorf("forwarded %s?%s %v %v", path, query, header, got)
+		}
+		if !s.ServesMessages(context.Background(), c.ID) {
+			t.Error("an Anthropic connection serves Claude Code")
+		}
+	})
+
+	t.Run("openrouter serves messages next to chat completions", func(t *testing.T) {
+		defer func(old []string) { messagesHosts = old }(messagesHosts)
+		messagesHosts = []string{"127.0.0.1"}
+		c, err := s.Save(context.Background(), "", Input{Name: "OpenRouter", Protocol: OpenAI, BaseURL: upstream.URL + "/api/v1", APIKey: &key, Models: []Model{{ID: "deepseek/deepseek-v4-pro"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		conn, _ := s.Connection(context.Background(), c.ID, "", "http://proxy", time.Minute)
+		got = nil
+		if code := call(c.ID, conn.Token, "/providers/"+c.ID+"/v1/messages?beta=true", claude); code != 200 {
+			t.Fatalf("claude request: %d", code)
+		}
+		if path != "/api/v1/messages" || header.Get("Authorization") != "Bearer "+key || header.Get("X-Api-Key") != "" || got["metadata"] != nil {
+			t.Errorf("forwarded %s %v %v", path, header, got)
+		}
+		if !s.ServesMessages(context.Background(), c.ID) {
+			t.Error("OpenRouter serves Claude Code")
+		}
+		// Chat Completions still work, and Messages-only fields are refused there.
+		if code := call(c.ID, conn.Token, "/providers/"+c.ID+"/v1/chat/completions", `{"model":"deepseek/deepseek-v4-pro","messages":[]}`); code != 200 {
+			t.Errorf("chat completions: %d", code)
+		}
+		if code := call(c.ID, conn.Token, "/providers/"+c.ID+"/v1/chat/completions", `{"model":"deepseek/deepseek-v4-pro","messages":[],"output_config":{}}`); code < 400 {
+			t.Error("accepted a Messages field on Chat Completions")
+		}
+	})
+
+	t.Run("other OpenAI-compatible servers do not", func(t *testing.T) {
+		c, err := s.Save(context.Background(), "", Input{Name: "Ollama", Protocol: OpenAI, BaseURL: upstream.URL + "/v1", Models: []Model{{ID: "qwen"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		conn, _ := s.Connection(context.Background(), c.ID, "", "http://proxy", time.Minute)
+		if code := call(c.ID, conn.Token, "/providers/"+c.ID+"/v1/messages", `{"model":"qwen","messages":[]}`); code < 400 {
+			t.Error("forwarded Messages to a Chat Completions server")
+		}
+		if s.ServesMessages(context.Background(), c.ID) {
+			t.Error("a plain OpenAI-compatible server does not serve Claude Code")
+		}
+	})
+}

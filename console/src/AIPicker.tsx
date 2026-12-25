@@ -1,8 +1,8 @@
 import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
-import type { Agent, ModelProvider } from './api'
+import { api, type Agent, type ModelProvider } from './api'
 import type { AgentChoice } from './AgentPicker'
-import { aiOptions, describeChoice, FREE_AI, type AIOption } from './aiOptions'
+import { aiOptions, describeChoice, FREE_AI, toolOptions, tools, TOOL_NAMES, type AIOption } from './aiOptions'
 import { Icon } from './design/Icon'
 
 // Coding tools whose sign-in the desktop app can bring over from this
@@ -20,9 +20,10 @@ const GROUPS: { id: AIOption['group']; title: string }[] = [
   { id: 'subscriptions', title: 'Your subscriptions' },
 ]
 
-// The AI a chat uses, in one button: "AI · Free AI ▾". Opening it lists every
-// AI the person has, in plain words, and a way to connect another one. The
-// engine's agent / connection / model pickers stay under "More options".
+// The AI a chat uses, in one button: "AI · Free AI ▾". Opening it shows the
+// coding tool (OpenCode, Claude Code, Codex...) and every model that tool can
+// run, in plain words: the tool's own account models and the person's
+// connections. The engine's raw pickers stay under "More options".
 export function AIPicker({
   value,
   onChange,
@@ -49,6 +50,30 @@ export function AIPicker({
   const [showMore, setShowMore] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const options = aiOptions(agents, providers)
+  const toolList = tools(agents, providers)
+  const [tool, setTool] = useState(value.agent || 'opencode')
+  useEffect(() => {
+    if (open) setTool(value.agent || 'opencode')
+  }, [open, value.agent])
+  // The models the tool's own account offers (Claude's Opus/Sonnet/Haiku, the
+  // ChatGPT models Codex can use...), loaded when the tool is shown.
+  const [catalogs, setCatalogs] = useState<Record<string, { id: string; name: string }[]>>({})
+  const accountReady = (id: string) =>
+    id === 'claude-code' || agents.some((a) => a.id === id && a.status === 'connected')
+  useEffect(() => {
+    if (!open || tool === 'opencode' || catalogs[tool] || !accountReady(tool)) return
+    let live = true
+    Promise.resolve()
+      .then(() => api.getAgentModels(tool))
+      .then(
+        (r) => live && setCatalogs((c) => ({ ...c, [tool]: r.models || [] })),
+        () => live && setCatalogs((c) => ({ ...c, [tool]: [] })),
+      )
+    return () => {
+      live = false
+    }
+  }, [open, tool, agents])
+  const shown = toolOptions(tool, agents, providers, catalogs[tool] || [])
   // Desktop app: subscriptions already signed in on this computer, ready to import.
   const [found, setFound] = useState<typeof IMPORTABLE>([])
   const [importing, setImporting] = useState('')
@@ -118,8 +143,32 @@ export function AIPicker({
       </button>
       {open && (
         <div className="ai-menu" role="listbox" aria-label="Choose the AI" data-testid="ai-menu">
-          {GROUPS.map((g) => {
-            const list = options.filter((o) => o.group === g.id)
+          <div className="ai-tools" role="radiogroup" aria-label="Coding tool" data-testid="ai-tools">
+            <p>Coding tool</p>
+            <div>
+              {toolList.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={tool === t.id}
+                  className={tool === t.id ? 'ai-tool active' : 'ai-tool'}
+                  onClick={() => setTool(t.id)}
+                  data-testid={`ai-tool-${t.id}`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {tool !== 'opencode' && !shown.length && (
+            <p className="ai-tool-empty" data-testid="ai-tool-empty">
+              {TOOL_NAMES[tool] || tool} needs its own sign-in or a connection that works with it. Connect one in
+              Settings.
+            </p>
+          )}
+          {(tool === 'opencode' ? GROUPS : [...GROUPS].reverse()).map((g) => {
+            const list = shown.filter((o) => o.group === g.id)
             if (!list.length) return null
             return (
               <div className="ai-group" key={g.id}>

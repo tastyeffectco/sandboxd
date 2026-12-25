@@ -1,4 +1,4 @@
-# Local and remote models with OpenCode, Pi and Codex
+# Local and remote models with OpenCode, Pi, Codex and Claude Code
 
 Choose the coding agent independently of the model server. **OpenCode** and
 **Pi** can both use operator-configured **OpenAI-compatible Chat Completions**
@@ -31,10 +31,28 @@ For any other server:
    match your server.
 5. Save, then choose a model and click **Test model**. This explicitly sends a
    small inference request; remote provider charges can apply.
-6. In any chat, click the **AI** button above the message box and pick the
-   model ("<model> · <connection>"). For a specific agent, open **More options**
-   and choose **OpenCode**, **Pi** or **Codex** (OpenAI-compatible connections
-   only), then the connection and model. Send a prompt as usual.
+6. In any chat, click the **AI** button above the message box. Pick the
+   **Coding tool** at the top (**OpenCode**, **Claude Code**, **Codex**, or
+   **Pi** once connected), then a model from the list under it: the tool's own
+   account models first, then every connection model that tool can run. Send a
+   prompt as usual.
+
+## Pick the coding tool, then the model
+
+The tool is the program doing the work in your project; the model is the AI
+it asks. They are chosen separately, and the tool always stays its official
+CLI:
+
+| Coding tool | Its own account | Connections it can use |
+| --- | --- | --- |
+| OpenCode | Free built-in models, or an OpenCode account | All of them |
+| Claude Code | Claude Pro/Max sign-in or a Claude API key: Opus, Sonnet, Haiku | Anthropic-compatible ones (Anthropic, DeepSeek, Kimi, GLM, MiniMax, LiteLLM…) and OpenRouter |
+| Codex | ChatGPT subscription or OpenAI key: its GPT models | OpenAI-compatible ones that serve the Responses API (OpenRouter, OpenAI, LiteLLM…) |
+| Pi | A Pi login | All of them |
+
+So someone who builds with Claude Code can switch it to DeepSeek V4 on
+OpenRouter, or to Opus, from the same menu, and Claude Code keeps doing the
+work.
 
 Pi requires a connection. OpenCode also retains its existing built-in
 provider/free-tier flow when **Built-in provider** is selected.
@@ -45,8 +63,8 @@ provider/free-tier flow when **Built-in provider** is selected.
 or any gateway that serves OpenAI's **Responses API** at `<base URL>/responses`).
 Codex speaks only that API, so it is not offered Anthropic-format connections,
 and a gateway that only serves Chat Completions answers its requests with an
-error. In a chat's **AI** button, open **More options** and choose **Codex**,
-then the connection and model (in an app's chat or on Home).
+error. In a chat's **AI** button, pick **Codex** as the coding tool, then the
+connection's model (in an app's chat or on Home).
 
 runtimed starts `codex exec` with a `sandboxd` model provider pointing at the
 connection proxy (`wire_api="responses"`), and gives Codex only the task's
@@ -61,6 +79,37 @@ Verified with the real Codex 0.162.1 CLI, runtimed's adapter and the real proxy
 against a local Responses fixture, including a sandboxd tool call
 (`SANDBOXD_TEST_REAL_AGENTS=1 go test ./cmd/runtimed -run TestRealCodexConnection`).
 Not yet checked against OpenRouter's live Responses API.
+
+## Claude Code on a model connection
+
+**Claude Code** can use any connection that serves Anthropic's **Messages
+API**: an **Anthropic-compatible** connection (Anthropic, DeepSeek, Moonshot
+Kimi, Z.ai GLM, MiniMax, a LiteLLM gateway…) or an **OpenRouter** connection,
+since OpenRouter serves Messages next to Chat Completions at the same address.
+Other OpenAI-compatible servers (Ollama, LM Studio, vLLM…) only speak OpenAI's
+API, so Claude Code is not offered them; use OpenCode for those.
+
+runtimed starts the official `claude` CLI with `ANTHROPIC_BASE_URL` pointing
+at the connection proxy and the task's short-lived capability token as its API
+key. Every model role (main, Opus/Sonnet/Haiku aliases, the small background
+model, subagents) is set to the connection's model, because the proxy accepts
+only that one. `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1` keeps the request to
+fields other Messages servers accept, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`
+stops telemetry and update checks from going around the proxy, and
+`CLAUDE_CODE_MAX_OUTPUT_TOKENS` follows the model's output limit. The proxy
+accepts `POST …/v1/messages` (and `?beta=true`) with `model messages system
+max_tokens stream tools tool_choice temperature top_p thinking top_k
+stop_sequences output_config`, drops `metadata` (Claude Code puts a device and
+session id there), checks the model and adds the real key: `x-api-key` for
+Anthropic-format connections, the usual bearer key for OpenRouter. The project's
+Claude sign-in is not used for these tasks, and the key never enters a
+workspace.
+
+Verified with the real Claude Code 2.1.357 CLI, runtimed's adapter and the real
+proxy against a local Messages fixture, including a file write through Claude
+Code's own tools (`SANDBOXD_TEST_REAL_AGENTS=1 go test ./cmd/runtimed -run
+TestRealClaudeConnection`, as a non-root user: Claude Code refuses to skip
+permissions as root).
 
 ## Endpoint examples
 
@@ -141,8 +190,10 @@ one small inference request. An empty object tests the first model.
 
 An omitted task model selects the connection's first model. Explicit models
 must exist in that connection. There is no silent fallback to a hosted provider
-if a custom connection fails. Custom connections currently serve OpenCode and
-Pi; Claude Code's existing subscription/API-key flow remains separate.
+if a custom connection fails. Connections serve OpenCode and Pi (both
+protocols), Codex (OpenAI-compatible with the Responses API) and Claude Code
+(Anthropic-compatible, or OpenRouter); a task that pairs a tool with a
+connection it can't speak to is refused with a 400 that says which to use.
 
 ## Credential and network boundary
 

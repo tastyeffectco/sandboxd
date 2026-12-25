@@ -12,7 +12,9 @@ stay in the control plane and are injected into requests by the auth proxy.
 For **local models, remote compatible APIs, and LiteLLM**, use
 [Model connections](model-providers.md). OpenCode and Pi support both
 OpenAI-compatible and Anthropic-compatible endpoints through that API;
-Codex supports OpenAI-compatible ones.
+Codex supports OpenAI-compatible ones and Claude Code Anthropic-compatible ones
+(plus OpenRouter), so each keeps running its own official CLI on another
+provider's model.
 These connections store keys encrypted in SQLite and use temporary proxy
 capabilities. The built-in agent-auth flows described below use the existing
 opaque credential-file store.
@@ -47,6 +49,9 @@ Claude subscription login:
   that login, talking to Anthropic directly (no proxy). Sign in once per project.
 - A Claude **API key** connected in Settings still goes through the proxy for
   every project.
+- A claude-code task on a **model connection** (DeepSeek, Kimi, OpenRouter…)
+  uses neither: Claude Code talks to the connection proxy, see
+  [Claude Code on a model connection](model-providers.md#claude-code-on-a-model-connection).
 - A Claude subscription inside an imported OpenCode or Pi login is ignored.
   A subscription login stored by an earlier version is deleted at startup.
 

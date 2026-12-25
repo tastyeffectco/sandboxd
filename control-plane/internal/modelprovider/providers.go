@@ -31,6 +31,28 @@ const (
 
 type Model = modelconfig.Model
 
+// SpeaksMessages reports whether a connection serves Anthropic's Messages API,
+// which Claude Code needs: Anthropic-format connections, and OpenRouter, which
+// serves Messages next to Chat Completions at the same base URL.
+func SpeaksMessages(protocol, baseURL string) bool {
+	if protocol == Anthropic {
+		return true
+	}
+	u, err := url.Parse(baseURL)
+	if err != nil || protocol != OpenAI {
+		return false
+	}
+	for _, host := range messagesHosts {
+		if strings.EqualFold(u.Hostname(), host) {
+			return true
+		}
+	}
+	return false
+}
+
+// messagesHosts are OpenAI-compatible gateways that also serve Messages.
+var messagesHosts = []string{"openrouter.ai"}
+
 // Config never contains a credential.
 type Config struct {
 	ID        string  `json:"id"`
@@ -264,6 +286,17 @@ func (s *Service) Connection(ctx context.Context, id, model, proxyURL string, tt
 			Token: token, Model: m}, nil
 	}
 	return nil, fmt.Errorf("model is not configured for this connection")
+}
+
+// ServesMessages reports whether a saved connection can serve Claude Code
+// (see SpeaksMessages).
+func (s *Service) ServesMessages(ctx context.Context, id string) bool {
+	row, err := s.store.GetModelProvider(ctx, id)
+	if err != nil {
+		return false
+	}
+	var c Config
+	return json.Unmarshal([]byte(row.ConfigJSON), &c) == nil && SpeaksMessages(c.Protocol, c.BaseURL)
 }
 
 func (s *Service) verify(token string) (*grant, error) {
