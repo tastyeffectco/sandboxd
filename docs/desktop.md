@@ -207,6 +207,12 @@ run without that override.
   downloads are checked against bundled SHA-256 hashes before WSL import, and
   engine source is fetched at an immutable commit. No desktop auto-updater, custom
   URL protocol or desktop telemetry is added. Managed setup disables engine telemetry.
+- Web page permissions are all denied except the microphone, for
+  [dictation](dictation.md): audio only, and only for sandboxd's own page in the
+  main frame (never an app preview, an agent's app or anything in a frame). On
+  macOS the system asks once (`NSMicrophoneUsageDescription`); if access was
+  refused earlier, the request fails until it's allowed again in System Settings
+  › Privacy & Security › Microphone. The rule lives in `desktop/src/permissions.cjs`.
 
 The Electron and electron-builder versions are pinned with an npm lockfile.
 Dependabot version updates are paused (`.github/dependabot.yml`), so bump them
