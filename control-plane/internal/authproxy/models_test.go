@@ -21,6 +21,11 @@ func TestCodexSubscriptionCatalogAndInference(t *testing.T) {
 			t.Error("did not use connected account")
 		}
 		if r.URL.Path == "/models" {
+			// ChatGPT hides models newer than the asking client: ask as the CLI
+			// the image installs, or the newest models never show.
+			if r.URL.Query().Get("client_version") != agentauth.CodexCLIVersion {
+				t.Errorf("client_version=%q; want %q", r.URL.Query().Get("client_version"), agentauth.CodexCLIVersion)
+			}
 			w.Header().Set("Content-Type", "application/json")
 			w.Write([]byte(`{"models":[{"slug":"account-coder","display_name":"Account coder","visibility":"list","context_window":12345},{"slug":"internal-model","visibility":"hide"}]}`))
 		} else {
@@ -159,7 +164,7 @@ func TestClaudeSignInCatalogUsesClaudeCodeAliases(t *testing.T) {
 		t.Error("no account catalog to query without an API key")
 	})
 	catalog, err := New(agentauth.NewStore(t.TempDir()), nil).Models(context.Background(), "claude-code")
-	if err != nil || catalog.Source != "claude-code" || len(catalog.Models) != 3 || catalog.Models[0].ID != "sonnet" {
+	if err != nil || catalog.Source != "claude-code" || len(catalog.Models) != 4 || catalog.Models[0].ID != "sonnet" || catalog.Models[1].ID != "fable" {
 		t.Fatalf("catalog=%+v error=%v", catalog, err)
 	}
 }

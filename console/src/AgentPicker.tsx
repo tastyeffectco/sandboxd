@@ -25,9 +25,11 @@ export function AgentPicker({
     value.agent === 'opencode' &&
     !value.provider &&
     !agents.some((a) => a.id === 'opencode' && a.status === 'connected')
-  // Claude Code without an API key uses the Claude sign-in inside the project.
+  // Claude Code without an API key or a connection uses the Claude sign-in
+  // inside the project.
   const claudeSignIn =
     value.agent === 'claude-code' &&
+    !value.provider &&
     !agents.some((a) => a.id === 'claude-code' && a.status === 'connected' && a.method === 'api_key')
   const [catalog, setCatalog] = useState<{ id: string; name: string }[]>([])
   const [catalogError, setCatalogError] = useState('')
@@ -83,7 +85,7 @@ export function AgentPicker({
           <option value="codex">Codex</option>
         </select>
       </label>
-      {value.agent !== 'claude-code' && (value.agent !== 'codex' || usable.length > 0) && (
+      {((value.agent !== 'claude-code' && value.agent !== 'codex') || usable.length > 0) && (
         <label>
           Connection
           <select
@@ -163,10 +165,21 @@ export function AgentPicker({
 }
 
 // Codex speaks only OpenAI's API, so it can use OpenAI-compatible connections
-// (OpenRouter, OpenAI, Ollama...) but not Anthropic ones; Claude Code uses its
-// own sign-in or key.
+// (OpenRouter, OpenAI, Ollama...) but not Anthropic ones. Claude Code speaks
+// only Anthropic's: Anthropic-format connections (Anthropic, DeepSeek, Kimi,
+// GLM, MiniMax...) and OpenRouter, which serves both (the engine checks the
+// same rule).
+export function speaksMessages(p: ModelProvider) {
+  if (p.protocol === 'anthropic-messages') return true
+  try {
+    return p.protocol === 'openai-completions' && new URL(p.base_url).hostname.toLowerCase() === 'openrouter.ai'
+  } catch {
+    return false
+  }
+}
+
 export function connectionsFor(agent: string, providers: ModelProvider[]) {
-  if (agent === 'claude-code') return []
+  if (agent === 'claude-code') return providers.filter(speaksMessages)
   if (agent === 'codex') return providers.filter((p) => p.protocol !== 'anthropic-messages')
   return providers
 }

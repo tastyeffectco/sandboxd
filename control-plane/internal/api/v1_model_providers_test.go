@@ -120,3 +120,69 @@ func TestModelProviderAPIAndTaskDispatch(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Claude Code runs on an Anthropic-format connection (DeepSeek, Kimi...) through
+// the proxy, without the project's Claude sign-in.
+func TestClaudeCodeTaskOnModelConnection(t *testing.T) {
+	s, id, mnt := providerTestServer(t)
+	save := func(input string) modelprovider.Config {
+		w := httptest.NewRecorder()
+		s.v1SaveModelProvider(w, httptest.NewRequest("POST", "/v1/model-providers", strings.NewReader(input)))
+		var c modelprovider.Config
+		if w.Code != 201 || json.Unmarshal(w.Body.Bytes(), &c) != nil {
+			t.Fatalf("create: %d %s", w.Code, w.Body.String())
+		}
+		return c
+	}
+	anthropic := save(`{"name":"DeepSeek","protocol":"anthropic-messages","base_url":"https://api.deepseek.com/anthropic/v1","models":[{"id":"deepseek-v4-pro"}],"api_key":"secret-upstream-key"}`)
+	chat := save(`{"name":"Ollama","protocol":"openai-completions","base_url":"http://ollama:11434/v1","models":[{"id":"qwen"}]}`)
+
+	listener, err := net.Listen("unix", filepath.Join(mnt, ".runtimed", "sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dispatched := make(chan runtime.StartTaskRequest, 1)
+	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "POST" && r.URL.Path == "/tasks" {
+			var req runtime.StartTaskRequest
+			json.NewDecoder(r.Body).Decode(&req)
+			dispatched <- req
+			w.WriteHeader(202)
+			io.WriteString(w, `{"status":"running"}`)
+			return
+		}
+		if strings.HasSuffix(r.URL.Path, "/events") {
+			parts := strings.Split(r.URL.Path, "/")
+			w.Header().Set("Content-Type", "application/x-ndjson")
+			json.NewEncoder(w).Encode(runtime.Event{Type: runtime.EventDone,
+				Data: json.RawMessage(`{"id":"` + parts[2] + `","status":"succeeded","files_changed":[]}`)})
+			return
+		}
+		w.WriteHeader(404)
+	})}
+	go server.Serve(listener)
+	defer server.Close()
+
+	submit := func(body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", "/v1/sandboxes/"+id+"/tasks", strings.NewReader(body))
+		r.SetPathValue("id", id)
+		w := httptest.NewRecorder()
+		s.v1SubmitTask(w, r)
+		return w
+	}
+	if w := submit(`{"prompt":"test","agent":"claude-code","provider":"` + chat.ID + `"}`); w.Code != 400 || !strings.Contains(w.Body.String(), "Anthropic-compatible") {
+		t.Fatalf("a Chat Completions connection should be refused for Claude Code: %d %s", w.Code, w.Body.String())
+	}
+	if w := submit(`{"prompt":"test","agent":"claude-code","provider":"` + anthropic.ID + `"}`); w.Code != 202 {
+		t.Fatalf("submit: %d %s", w.Code, w.Body.String())
+	}
+	got := <-dispatched
+	if got.Agent != "claude-code" || got.Provider == nil || got.Model != "deepseek-v4-pro" || got.ClaudeSignIn ||
+		got.Provider.BaseURL != "http://sandboxd:9100/providers/"+anthropic.ID+"/v1" {
+		t.Fatalf("bad runtime contract: %+v", got)
+	}
+	raw, _ := json.Marshal(got)
+	if strings.Contains(string(raw), "secret-upstream-key") || strings.Contains(string(raw), "deepseek.com") {
+		t.Fatal("upstream key or address leaked to the sandbox")
+	}
+}

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/tastyeffectco/sandboxd/control-plane/internal/modelconfig"
 )
 
 type capturedEvent struct {
@@ -153,5 +155,63 @@ func TestClaudeAgentRunWithFakeBinary(t *testing.T) {
 	}
 	if usage.Total == 0 {
 		t.Error("usage not parsed")
+	}
+}
+
+// On a model connection, Claude Code talks to the connection proxy with the
+// task's capability token: not the account proxy, not the project's Claude
+// sign-in, and every model role is the connection's model.
+func TestClaudeAgentRunOnConnection(t *testing.T) {
+	dir := t.TempDir()
+	fake := filepath.Join(dir, "claude")
+	script := "#!/bin/sh\n" +
+		`env | sort > "$CLAUDE_FAKE_ENV"` + "\n" +
+		`printf '%s\n' "$@" > "$CLAUDE_FAKE_ARGS"` + "\n" +
+		`printf '{"type":"assistant","message":{"content":[{"type":"text","text":"hi"}]}}\n'` + "\n" +
+		`printf '{"type":"result","subtype":"success","result":"done","usage":{"input_tokens":1,"output_tokens":1}}\n'` + "\n"
+	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	t.Setenv("RUNTIMED_ANTHROPIC_PROXY", "http://127.0.0.1:9100")
+	t.Setenv("ANTHROPIC_API_KEY", "sk-should-be-scrubbed")
+	envFile, argsFile := filepath.Join(dir, "env"), filepath.Join(dir, "args")
+	state := t.TempDir()
+	a := &claudeCodeAgent{log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	sink, _ := collectSink()
+	conn := &modelconfig.Connection{ID: "c1", Protocol: "anthropic-messages", BaseURL: "http://127.0.0.1:9100/providers/c1/v1",
+		Token: "capability-token", Model: modelconfig.Model{ID: "moonshotai/kimi-k3", ContextWindow: 131072, MaxTokens: 8192}}
+	_, _, err := a.run(context.Background(), agentSpec{workDir: t.TempDir(), stateDir: state, prompt: "do it", model: "opus",
+		provider: conn, claudeSignIn: true, rawLog: io.Discard,
+		env: map[string]string{"CLAUDE_FAKE_ENV": envFile, "CLAUDE_FAKE_ARGS": argsFile}}, sink)
+	if err != nil {
+		t.Fatalf("run err: %v (a connection must not ask for the project's Claude sign-in)", err)
+	}
+	rawEnv, _ := os.ReadFile(envFile)
+	env := map[string]string{}
+	for _, line := range strings.Split(string(rawEnv), "\n") {
+		if k, v, ok := strings.Cut(line, "="); ok {
+			env[k] = v
+		}
+	}
+	want := map[string]string{
+		"ANTHROPIC_BASE_URL": "http://127.0.0.1:9100/providers/c1", "ANTHROPIC_API_KEY": "capability-token",
+		"ANTHROPIC_MODEL": "moonshotai/kimi-k3", "ANTHROPIC_DEFAULT_OPUS_MODEL": "moonshotai/kimi-k3",
+		"ANTHROPIC_DEFAULT_SONNET_MODEL": "moonshotai/kimi-k3", "ANTHROPIC_DEFAULT_HAIKU_MODEL": "moonshotai/kimi-k3",
+		"ANTHROPIC_SMALL_FAST_MODEL": "moonshotai/kimi-k3", "CLAUDE_CODE_SUBAGENT_MODEL": "moonshotai/kimi-k3",
+		"CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+		"CLAUDE_CODE_MAX_OUTPUT_TOKENS": "8192",
+	}
+	for k, v := range want {
+		if env[k] != v {
+			t.Errorf("%s=%q, want %q", k, env[k], v)
+		}
+	}
+	if !strings.HasPrefix(env["CLAUDE_CONFIG_DIR"], state) {
+		t.Errorf("conversation state should stay per connection and model, got %q", env["CLAUDE_CONFIG_DIR"])
+	}
+	args, _ := os.ReadFile(argsFile)
+	if !strings.Contains(string(args), "--model\nmoonshotai/kimi-k3\n") {
+		t.Errorf("args %q should run the connection's model", args)
 	}
 }

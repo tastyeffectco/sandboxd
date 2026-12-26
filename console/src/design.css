@@ -4148,12 +4148,42 @@ select.agent-model {
   box-shadow: var(--shadow-3);
   animation: sbx-pop 0.18s var(--ease) both;
 }
+.ai-tools > p,
 .ai-group > p {
   margin: 8px 8px 4px;
   font: 600 10px var(--sans);
   letter-spacing: 1px;
   text-transform: uppercase;
   color: var(--faint);
+}
+.ai-tools > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 6px 4px;
+}
+.ai-tool {
+  padding: 5px 10px;
+  border: 1px solid var(--border-2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: 600 12px var(--sans);
+  cursor: pointer;
+}
+.ai-tool:hover {
+  color: inherit;
+  background: rgb(var(--tint) / 0.06);
+}
+.ai-tool.active {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.ai-tool-empty {
+  margin: 8px 10px;
+  font-size: 12px;
+  color: var(--muted);
 }
 .ai-option {
   width: 100%;
