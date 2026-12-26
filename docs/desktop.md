@@ -10,8 +10,8 @@ start a dedicated WSL engine; remote connections still use an existing engine.
 
 ## Release availability
 
-The desktop version is **0.3.29** (`desktop/package.json`); it installs engine
-release **v0.3.29** on Windows. A signed `desktop-v…` release must be published
+The desktop version is **0.3.30** (`desktop/package.json`); it installs engine
+release **v0.3.30** on Windows. A signed `desktop-v…` release must be published
 before the automatic download installers can succeed (they still default to
 0.3.24). Until then, use a source build below or a `desktop-preview-v…`
 pre-release build. CI artifacts are review builds, not signed public releases. Do not disable
@@ -52,7 +52,7 @@ Open the Windows desktop app, choose **This computer**, and click **Install &
 start**. The app checks for a running local engine first. If none is
 available, it enables WSL if needed, downloads a checksum-pinned Ubuntu Base
 24.04.5 image, creates a dedicated WSL 2 distribution, installs Docker Engine and
-Compose there, and installs the engine release this app pins (**v0.3.28**, tag
+Compose there, and installs the engine release this app pins (**v0.3.30**, tag
 and commit) from its signed prebuilt images, verified with cosign; nothing is
 built on your PC. Docker Desktop and an existing Ubuntu installation are not
 required for this flow.
