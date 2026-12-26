@@ -55,7 +55,7 @@ export function AIPicker({
   useEffect(() => {
     if (open) setTool(value.agent || 'opencode')
   }, [open, value.agent])
-  // The models the tool's own account offers (Claude's Opus/Sonnet/Haiku, the
+  // The models the tool's own account offers (Claude's Sonnet/Fable/Opus/Haiku, the
   // ChatGPT models Codex can use...), loaded when the tool is shown.
   const [catalogs, setCatalogs] = useState<Record<string, { id: string; name: string }[]>>({})
   const accountReady = (id: string) =>

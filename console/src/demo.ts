@@ -218,7 +218,7 @@ function route(method: string, url: string): { status: number; body?: unknown; t
   if (match(u, /\/v1\/settings$/)) return { status: 200, body: settings }
   if (match(u, /\/v1\/vault$/)) return { status: 200, body: { items: vaultItems } }
   if (match(u, /\/v1\/agents\/claude-code\/models$/))
-    return { status: 200, body: { models: [{ id: 'opus', name: 'Opus' }, { id: 'sonnet', name: 'Sonnet' }, { id: 'haiku', name: 'Haiku' }], source: 'demo' } }
+    return { status: 200, body: { models: [{ id: 'sonnet', name: 'Sonnet (newest)' }, { id: 'fable', name: 'Fable (newest)' }, { id: 'opus', name: 'Opus (newest)' }, { id: 'haiku', name: 'Haiku (newest)' }], source: 'demo' } }
   if (match(u, /\/v1\/agents\/[^/]+\/models$/)) return { status: 502, body: { error: { code: 'demo', message: 'Account model discovery is unavailable in this read-only demo.' } } }
   if (match(u, /\/v1\/agents$/)) return { status: 200, body: { providers: agents } }
   if (match(u, /\/v1\/model-providers$/)) return { status: 200, body: { providers: modelProviders } }

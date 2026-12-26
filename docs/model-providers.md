@@ -46,9 +46,16 @@ CLI:
 | Coding tool | Its own account | Connections it can use |
 | --- | --- | --- |
 | OpenCode | Free built-in models, or an OpenCode account | All of them |
-| Claude Code | Claude Pro/Max sign-in or a Claude API key: Opus, Sonnet, Haiku | Anthropic-compatible ones (Anthropic, DeepSeek, Kimi, GLM, MiniMax, LiteLLM…) and OpenRouter |
-| Codex | ChatGPT subscription or OpenAI key: its GPT models | OpenAI-compatible ones that serve the Responses API (OpenRouter, OpenAI, LiteLLM…) |
+| Claude Code | Claude Pro/Max sign-in: Sonnet, Fable, Opus, Haiku (each is that family's newest model, e.g. Fable 5.2); a Claude API key: every model the key can use | Anthropic-compatible ones (Anthropic, DeepSeek, Kimi, GLM, MiniMax, LiteLLM…) and OpenRouter |
+| Codex | ChatGPT subscription or OpenAI key: every model the account offers to the installed Codex CLI | OpenAI-compatible ones that serve the Responses API (OpenRouter, OpenAI, LiteLLM…) |
 | Pi | A Pi login | All of them |
+
+The account lists come from the provider, not from a list inside sandboxd.
+ChatGPT only shows the models the asking Codex version supports, so sandboxd
+asks as the Codex CLI the image installs (`agentauth.CodexCLIVersion`; a test
+keeps it equal to `image/Dockerfile`). Updating Codex in the image brings the
+new models. Claude sign-in has no account to ask, so sandboxd offers Claude
+Code's family names, which the CLI resolves to the newest model of each.
 
 So someone who builds with Claude Code can switch it to DeepSeek V4 on
 OpenRouter, or to Opus, from the same menu, and Claude Code keeps doing the
@@ -75,7 +82,7 @@ max_output_tokens temperature top_p`), drops `client_metadata`, checks the model
 and adds the real key. As with the other agents, the key never enters a
 workspace.
 
-Verified with the real Codex 0.162.1 CLI, runtimed's adapter and the real proxy
+Verified with the real Codex 0.180.0 CLI, runtimed's adapter and the real proxy
 against a local Responses fixture, including a sandboxd tool call
 (`SANDBOXD_TEST_REAL_AGENTS=1 go test ./cmd/runtimed -run TestRealCodexConnection`).
 Not yet checked against OpenRouter's live Responses API.
