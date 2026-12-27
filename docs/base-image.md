@@ -59,7 +59,7 @@ match the same surface.
 
 ## Native languages (Go / PHP / Ruby / Rust / Java / .NET / Deno)
 
-The default base ships **Node 22** (npm 10, pnpm 9, bun) and **Python 3.13 + uv**
+The default base ships **Node 22** (npm 10, pnpm 10, bun) and **Python 3.13 + uv**
 **with `setuptools`** (so node-gyp can build native modules — better-sqlite3,
 sqlite3, sharp — on Python 3.12+ where stdlib `distutils` was removed), plus
 `git`/`make`/`gcc`/`g++`/`curl`/`perl`. Node, Python, and Bun stacks therefore run
