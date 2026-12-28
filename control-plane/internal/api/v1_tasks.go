@@ -169,13 +169,13 @@ func (s *Server) v1SubmitTask(w http.ResponseWriter, r *http.Request) {
 	freeTier := isFreeTier(agent, req.Provider, req.Model, opencodeConnected)
 	// Claude subscriptions sign in to Claude Code inside each project (Anthropic
 	// doesn't allow third parties to store or relay Claude.ai logins); only a
-	// Claude API key goes through the proxy.
-	claudeSignIn := agent == "claude-code" && (s.AgentAuth == nil || s.AgentAuth.Method(agent) != "api_key")
+	// Claude API key goes through the proxy. A model connection replaces both.
+	claudeSignIn := agent == "claude-code" && req.Provider == "" && (s.AgentAuth == nil || s.AgentAuth.Method(agent) != "api_key")
 
 	var connection *modelconfig.Connection
 	if req.Provider != "" {
-		if agent != "opencode" && agent != "pi" && agent != "codex" {
-			writeV1Err(w, 400, "invalid_request", "configured model connections support OpenCode, Pi and Codex")
+		if agent != "opencode" && agent != "pi" && agent != "codex" && agent != "claude-code" {
+			writeV1Err(w, 400, "invalid_request", "configured model connections support OpenCode, Pi, Codex and Claude Code")
 			return
 		}
 		if s.ModelProviders == nil || s.AgentProxyURL == "" {
@@ -193,6 +193,10 @@ func (s *Server) v1SubmitTask(w http.ResponseWriter, r *http.Request) {
 		}
 		if agent == "codex" && connection.Protocol == modelprovider.Anthropic {
 			writeV1Err(w, 400, "invalid_request", "Codex needs an OpenAI-compatible model connection (OpenRouter, OpenAI...); use OpenCode or Pi for this one")
+			return
+		}
+		if agent == "claude-code" && !s.ModelProviders.ServesMessages(r.Context(), req.Provider) {
+			writeV1Err(w, 400, "invalid_request", "Claude Code needs an Anthropic-compatible model connection (OpenRouter, Anthropic, DeepSeek, Kimi, GLM, MiniMax...); use OpenCode for this one")
 			return
 		}
 		req.Model = connection.Model.ID

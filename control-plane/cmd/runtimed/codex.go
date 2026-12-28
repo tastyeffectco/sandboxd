@@ -161,7 +161,10 @@ func (c *codexAgent) run(ctx context.Context, spec agentSpec, emit eventSink) (s
 	_ = outFile.Close()
 	defer os.Remove(outPath)
 
-	args := []string{"exec", "--json", "--skip-git-repo-check",
+	// --trust: since Codex 0.180, a workspace's own .codex/config.toml (the
+	// sandboxd tools) is ignored until the project is trusted. The workspace is
+	// the user's own sandbox, which runs without approvals anyway.
+	args := []string{"exec", "--json", "--skip-git-repo-check", "--trust",
 		"--dangerously-bypass-approvals-and-sandbox", "-C", spec.workDir, "-o", outPath}
 	var connectionKey string
 	if c := spec.provider; c != nil {

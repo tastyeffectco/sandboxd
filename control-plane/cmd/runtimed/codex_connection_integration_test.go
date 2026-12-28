@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tastyeffectco/sandboxd/control-plane/internal/agentauth"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/modelprovider"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/secrets"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/store"
@@ -33,8 +34,8 @@ func TestRealCodexConnection(t *testing.T) {
 	if os.Getenv("SANDBOXD_TEST_REAL_AGENTS") != "1" {
 		t.Skip("set SANDBOXD_TEST_REAL_AGENTS=1 with the pinned Codex binary on PATH")
 	}
-	if out, err := exec.Command("codex", "--version").CombinedOutput(); err != nil || !strings.Contains(string(out), "0.162.1") {
-		t.Fatalf("codex 0.162.1 expected: %q %v", out, err)
+	if out, err := exec.Command("codex", "--version").CombinedOutput(); err != nil || !strings.Contains(string(out), agentauth.CodexCLIVersion) {
+		t.Fatalf("codex %s expected: %q %v", agentauth.CodexCLIVersion, out, err)
 	}
 	root := t.TempDir()
 	work := filepath.Join(root, "workspace")

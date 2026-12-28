@@ -122,10 +122,11 @@ export function AgentChat({
   const sandboxRunning = sb?.status === 'running' && ready
   // A resting project wakes when a task is sent, so sending stays available.
   const canSend = sandboxRunning || sb?.status === 'stopped'
-  // Without a Claude API key, Claude Code uses a Claude subscription signed in
-  // inside this project.
+  // Without a Claude API key or a model connection, Claude Code uses a Claude
+  // subscription signed in inside this project.
   const claudeSignIn =
     choice.agent === 'claude-code' &&
+    !choice.provider &&
     !agents.some((a) => a.id === 'claude-code' && a.status === 'connected' && a.method === 'api_key')
   const [claudeSignedIn, setClaudeSignedIn] = useState(false)
   const blocked = choiceBlocked(choice, providers, agents) || (claudeSignIn && !claudeSignedIn)

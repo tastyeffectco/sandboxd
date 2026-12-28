@@ -10,10 +10,12 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
+	"github.com/tastyeffectco/sandboxd/control-plane/internal/modelconfig"
 	"github.com/tastyeffectco/sandboxd/control-plane/internal/runtime"
 )
 
@@ -187,6 +189,19 @@ func parseClaudeStream(r io.Reader, emit eventSink) claudeParseResult {
 func (c *claudeCodeAgent) run(ctx context.Context, spec agentSpec, emit eventSink) (string, runtime.TokenUsage, error) {
 	var usage runtime.TokenUsage
 	args := []string{"-p", "--output-format", "stream-json", "--verbose", "--dangerously-skip-permissions"}
+	var connectionEnv []string
+	if c := spec.provider; c != nil {
+		// A model connection (OpenRouter, DeepSeek, Kimi...): the official
+		// Claude Code CLI talks to sandboxd's connection proxy, which checks the
+		// task's capability token and adds the real key.
+		env, err := claudeConnectionEnv(c, spec.env)
+		if err != nil {
+			return "", usage, err
+		}
+		connectionEnv = env
+		spec.model = c.Model.ID
+		spec.claudeSignIn = false
+	}
 	// Per-task model (claude accepts an alias like "sonnet"/"opus" or a full id).
 	if spec.model != "" {
 		args = append(args, "--model", spec.model)
@@ -206,7 +221,9 @@ func (c *claudeCodeAgent) run(ctx context.Context, spec agentSpec, emit eventSin
 	// Scrub secret-shaped vars and point HOME at THIS agent's mounted auth dir
 	// (/run/agent-auth/claude-code = the imported Claude creds), keyed on the
 	// agent name so it works even when the sandbox default is opencode.
-	if spec.claudeSignIn {
+	if connectionEnv != nil {
+		cmd.Env = connectionEnv
+	} else if spec.claudeSignIn {
 		// The workspace's own Claude Code login, made with `claude auth login`:
 		// no proxy variables, Claude Code talks to Anthropic itself.
 		if status, err := claudeStatus(ctx, spec.workDir); err != nil || !status.LoggedIn {
@@ -216,7 +233,7 @@ func (c *claudeCodeAgent) run(ctx context.Context, spec agentSpec, emit eventSin
 	} else {
 		cmd.Env = agentEnv(c.name(), spec.env)
 	}
-	if os.Getenv("RUNTIMED_ANTHROPIC_PROXY") != "" && !spec.claudeSignIn {
+	if connectionEnv != nil || (os.Getenv("RUNTIMED_ANTHROPIC_PROXY") != "" && !spec.claudeSignIn) {
 		dir := connectionSessionDir(spec, c.name())
 		if err := os.MkdirAll(dir, 0700); err != nil {
 			return "", usage, err
@@ -277,4 +294,35 @@ func (c *claudeCodeAgent) run(ctx context.Context, spec agentSpec, emit eventSin
 			fmt.Errorf("agent produced no output (claude exited with zero events)")
 	}
 	return pr.FinalMessage, pr.Usage, nil
+}
+
+// claudeConnectionEnv points Claude Code at a model connection through the
+// connection proxy. Every model role (main, Opus/Sonnet/Haiku aliases, the
+// small background model, subagents) is the connection's model, because the
+// proxy accepts only that one. Experimental betas and non-essential traffic are
+// off: other Messages servers reject the extra fields, and telemetry or update
+// checks would go around the proxy.
+func claudeConnectionEnv(c *modelconfig.Connection, specEnv map[string]string) ([]string, error) {
+	base, err := ipBaseURL(c.BaseURL)
+	if err != nil {
+		return nil, err
+	}
+	overlay := make(map[string]string, len(specEnv)+16)
+	for k, v := range specEnv {
+		overlay[k] = v
+	}
+	model := c.Model.ID
+	// Claude Code appends /v1/messages itself.
+	overlay["ANTHROPIC_BASE_URL"] = strings.TrimSuffix(base, "/v1")
+	overlay["ANTHROPIC_API_KEY"] = c.Token
+	for _, k := range []string{"ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL",
+		"ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_SMALL_FAST_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL"} {
+		overlay[k] = model
+	}
+	overlay["CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS"] = "1"
+	overlay["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1"
+	if c.Model.MaxTokens > 0 {
+		overlay["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] = strconv.Itoa(c.Model.MaxTokens)
+	}
+	return buildAgentEnv(os.Environ(), overlay), nil
 }

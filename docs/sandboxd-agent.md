@@ -23,8 +23,8 @@ GitHub, lists their agents, gives them tasks and reads what they did. Design: `d
 - `POST /v1/assistant` makes it on first use and, on every call, writes the
   project's tool settings again with a fresh secret and sandboxd's current
   address: `opencode.json` (OpenCode), `.mcp.json` + `.claude/settings.json`
-  (Claude Code), `.codex/config.toml` (Codex: `codex exec` loads a project's
-  config), plus `AGENTS.md` (how sandboxd works) and `CLAUDE.md`.
+  (Claude Code), `.codex/config.toml` (Codex: `codex exec --trust` loads a project's
+  config; since Codex 0.180 an untrusted project's config is ignored), plus `AGENTS.md` (how sandboxd works) and `CLAUDE.md`.
 - Its tools are served over MCP on the agent proxy port at `/assistant/mcp`,
   authenticated by that secret (only its hash is stored, table `assistant`).
   They act as the owner through sandboxd's own `/v1` routes:
@@ -69,8 +69,8 @@ itself within one turn (the engine counts the messages sent to it).
 - "Please delete my app Old notes" → asked "Remove Old notes? Its files are
   deleted for good." and kept it; after "Yes, delete it." the app was gone. The
   same for an agent ("remove the agent Temp" → asked, then removed after "Yes.").
-- Codex: with the generated `.codex/config.toml`, `codex exec` (0.162.1, as
-  runtimed runs it) connects with the secret, lists the tools and calls them
+- Codex: with the generated `.codex/config.toml`, `codex exec` (0.162.1, re-checked
+  with 0.180.0 and `--trust`, as runtimed runs it) connects with the secret, lists the tools and calls them
   (checked against a stand-in model and tool server), then for real on the
   Windows PC with the person's ChatGPT login (GPT-5.6-Luna): "Which agents do I
   have, and how many apps?" → the three agents and 14 apps; "Ask Hermes the

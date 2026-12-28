@@ -52,10 +52,13 @@ func (p *Proxy) Models(ctx context.Context, agent string) (Catalog, error) {
 		}
 	case "claude-code":
 		// A Claude subscription is signed in inside each project, so there is no
-		// account here to query; offer Claude Code's own model aliases.
+		// account here to query; offer Claude Code's own family aliases. The CLI
+		// resolves each one to that family's newest model (fable -> Fable 5.2
+		// today), so the list never goes stale; Sonnet stays first, the default.
 		if p.store.Method(agent) != "api_key" {
 			return Catalog{Models: []CatalogModel{
-				{ID: "sonnet", Name: "Sonnet"}, {ID: "opus", Name: "Opus"}, {ID: "haiku", Name: "Haiku"},
+				{ID: "sonnet", Name: "Sonnet (newest)"}, {ID: "fable", Name: "Fable (newest)"},
+				{ID: "opus", Name: "Opus (newest)"}, {ID: "haiku", Name: "Haiku (newest)"},
 			}, Source: "claude-code"}, nil
 		}
 		up = "anthropic"
@@ -79,7 +82,7 @@ func (p *Proxy) Models(ctx context.Context, agent string) (Catalog, error) {
 func (p *Proxy) modelsFrom(ctx context.Context, agent, up string) (Catalog, error) {
 	suffix := "/models"
 	if up == "codex" {
-		suffix += "?client_version=0.162.1"
+		suffix += "?client_version=" + agentauth.CodexCLIVersion
 	}
 	if up == "anthropic" {
 		suffix = "/v1/models?limit=1000"

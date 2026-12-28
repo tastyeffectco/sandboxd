@@ -45,13 +45,17 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Codex speaks only OpenAI's Responses API, which OpenAI-compatible
 	// gateways such as OpenRouter also serve next to Chat Completions.
 	responses := c.Protocol != Anthropic && r.URL.Path == "/providers/"+g.Provider+"/v1/responses"
+	// Claude Code speaks only Anthropic's Messages API: Anthropic-format
+	// connections, and OpenRouter, which serves it at the same base URL.
+	messages := c.Protocol == Anthropic ||
+		(SpeaksMessages(c.Protocol, c.BaseURL) && r.URL.Path == "/providers/"+g.Provider+"/v1/messages")
 	switch {
-	case c.Protocol == Anthropic:
+	case messages:
 		suffix = "/messages"
 	case responses:
 		suffix = "/responses"
 	}
-	allowedQuery := r.URL.RawQuery == "" || (c.Protocol == Anthropic && r.URL.RawQuery == "beta=true")
+	allowedQuery := r.URL.RawQuery == "" || (messages && r.URL.RawQuery == "beta=true")
 	if r.Method != http.MethodPost || r.URL.Path != "/providers/"+g.Provider+"/v1"+suffix ||
 		!allowedQuery || r.URL.RawPath != "" {
 		http.Error(w, "unsupported provider operation", http.StatusBadRequest)
@@ -78,8 +82,11 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		delete(input, "client_metadata")
 		fields = " model input instructions stream tools tool_choice parallel_tool_calls reasoning store include " +
 			"prompt_cache_key text max_output_tokens temperature top_p "
-	} else if c.Protocol == Anthropic {
-		fields += " system max_tokens thinking top_k stop_sequences "
+	} else if messages {
+		// Claude Code (2.1) also sends metadata.user_id (a device and session
+		// id): it stays here. output_config carries its effort setting.
+		delete(input, "metadata")
+		fields += " system max_tokens thinking top_k stop_sequences output_config "
 	} else {
 		// Reasoning switches differ per model family: OpenAI reasoning_effort,
 		// OpenRouter reasoning, DeepSeek/Z.ai thinking, vLLM/Qwen
@@ -106,7 +113,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// "qwen2.5 does not support thinking"). Such a refusal is retried once
 	// without the reasoning switches instead of failing the agent.
 	var plain []byte
-	if c.Protocol != Anthropic {
+	if !messages {
 		trimmed := make(map[string]json.RawMessage, len(input))
 		for field, value := range input {
 			if !reasoningFields[field] {
@@ -146,13 +153,16 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			// An allowlist prevents cookies, client auth, forwarding headers and
 			// proxy capabilities from reaching the upstream.
 			p.Out.Header = http.Header{"Content-Type": {"application/json"}, "Accept": {"application/json, text/event-stream"}}
-			if c.Protocol == Anthropic {
+			if messages {
 				p.Out.Header.Set("Anthropic-Version", "2023-06-01")
 				if beta := p.In.Header.Get("Anthropic-Beta"); len(beta) <= 1024 && beta != "" {
 					p.Out.Header.Set("Anthropic-Beta", beta)
 				}
-				if len(key) > 0 {
+				if len(key) > 0 && c.Protocol == Anthropic {
 					p.Out.Header.Set("X-Api-Key", string(key))
+				} else if len(key) > 0 {
+					// OpenRouter takes its usual bearer key on Messages too.
+					p.Out.Header.Set("Authorization", "Bearer "+string(key))
 				}
 			} else if len(key) > 0 {
 				p.Out.Header.Set("Authorization", "Bearer "+string(key))
