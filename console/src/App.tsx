@@ -260,7 +260,7 @@ export default function App({
         .startUpgrade(target)
         .then(setUpg)
         .catch((e: Error) => {
-          toast(e.message || 'could not start upgrade')
+          toast(e.message || 'The upgrade could not start. Try again in a minute.')
           setUpg(null)
         })
     },
