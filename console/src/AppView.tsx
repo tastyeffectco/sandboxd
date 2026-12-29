@@ -1564,7 +1564,7 @@ function FilesTab({
     setDiffText('Loading diff…')
     try {
       const d = await api.gitDiff(appId, path)
-      setDiffText(d.diff || (d.available ? '(no textual diff)' : d.reason || 'unavailable'))
+      setDiffText(d.diff || (d.available ? '(no text changes to show, likely a binary file or a permission change)' : d.reason || 'The changes for this file can’t be shown.'))
     } catch (e) {
       onError((e as Error).message)
       setShowDiff(false)
@@ -1858,7 +1858,7 @@ function GitTab({
       const d = await api.gitDiff(appId, p)
       setDiff(
         d.diff ||
-          (d.available ? '(no textual diff — likely a binary or mode change)' : d.reason || 'unavailable'),
+          (d.available ? '(no text changes to show, likely a binary file or a permission change)' : d.reason || 'The changes for this file can’t be shown.'),
       )
     } catch (e) {
       onError((e as Error).message)
@@ -1876,7 +1876,7 @@ function GitTab({
         setMsg('')
         setDiffPath(null)
         load()
-      } else onError(r.reason || 'nothing committed')
+      } else onError(r.reason || 'Nothing was committed. Check that the selected files have changes.')
     } catch (e) {
       onError((e as Error).message)
     } finally {
