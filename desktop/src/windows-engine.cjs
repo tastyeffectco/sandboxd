@@ -293,15 +293,15 @@ function createWindowsEngine({
           )
         const image = ROOTFS[arch]
         const archive = path.join(directory, 'ubuntu.tar.gz')
-        set({ phase: 'download', message: 'Downloading the Linux environment…' })
+        set({ phase: 'download', message: 'Downloading what sandboxd needs to build apps…' })
         try {
           await fetchRootfs(
             `https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-${image.arch}.tar.gz`,
             archive,
             image.sha256,
-            (mb) => set({ message: `Downloading the Linux environment… ${mb} MB` }),
+            (mb) => set({ message: `Downloading what sandboxd needs to build apps… ${mb} MB` }),
           )
-          set({ phase: 'installing', message: 'Creating your private engine environment…' })
+          set({ phase: 'installing', message: 'Setting up sandboxd on this computer…' })
           const imported = await execute(
             wsl,
             ['--import', manifest.distro, path.join(directory, 'disk'), archive, '--version', '2'],
