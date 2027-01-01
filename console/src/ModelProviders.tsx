@@ -168,8 +168,8 @@ export function ModelProviders({ onError, toast }: { onError: (message: string) 
       <label style={fieldStyle}>API format
         <select style={selectStyle} value={form.protocol}
           onChange={(e) => setForm({ ...form, protocol: e.target.value as ModelProviderInput['protocol'] })}>
-          <option value="openai-completions">OpenAI-compatible · Chat Completions</option>
-          <option value="anthropic-messages">Anthropic-compatible · Messages</option>
+          <option value="openai-completions">OpenAI Chat Completions</option>
+          <option value="anthropic-messages">Anthropic Messages</option>
         </select>
       </label>
       <label style={fieldStyle}>API base URL
