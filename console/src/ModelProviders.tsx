@@ -1,14 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, ModelProvider, ModelProviderInput } from './api'
 import { Btn, Card, H, Input, Pill, c, mono } from './design/kit'
-import { ConnectOpenRouter, canConnectOpenRouter } from './ConnectOpenRouter'
+import { ConnectOpenRouter, canConnectOpenRouter, openRouterConnection } from './ConnectOpenRouter'
 
 const emptyModel = () => ({ id: '', context_window: 32768, max_tokens: 4096 })
 const emptyInput = (): ModelProviderInput => ({
   name: '', protocol: 'openai-completions', base_url: '', models: [emptyModel()],
 })
+const presets = [
+  { ...openRouterConnection('', true), keyUrl: 'https://openrouter.ai/keys' },
+  {
+    name: 'Xindu',
+    base_url: 'https://xindu.xyz/v1',
+    keyUrl: 'https://xindu.xyz',
+    models: ['gpt-6.3-astra', 'claude-opus-5-6', 'gemini-4-argon'].map((id) => ({ ...emptyModel(), id })),
+  },
+]
 const fieldStyle = { display: 'grid', gap: 5, fontSize: 12.5, color: c.muted } as const
-const selectStyle = { padding: '8px 10px', borderRadius: 7, border: `1px solid ${c.border2}`, background: c.bg, color: c.fg }
+const selectStyle = { minWidth: 0, maxWidth: '100%', padding: '8px 10px', borderRadius: 7, border: `1px solid ${c.border2}`, background: c.bg, color: c.fg }
 
 export function ModelProviders({ onError, toast }: { onError: (message: string) => void; toast: (message: string) => void }) {
   const [providers, setProviders] = useState<ModelProvider[]>([])
@@ -33,6 +42,21 @@ export function ModelProviders({ onError, toast }: { onError: (message: string) 
     setForm(p ? { name: p.name, protocol: p.protocol, base_url: p.base_url, models: p.models.map((m) => ({ ...m })) } : emptyInput())
     setKey(''); setClearKey(false)
   }
+  const preset = form.protocol === 'openai-completions'
+    ? presets.find((p) => p.base_url === form.base_url.trim().replace(/\/+$/, ''))
+    : undefined
+  const startFrom = (name: string) => {
+    const chosen = presets.find((p) => p.name === name)
+    const next = emptyInput()
+    if (chosen) {
+      next.name = chosen.name
+      next.base_url = chosen.base_url
+      next.models = chosen.models
+    }
+    setForm(next)
+    setKey('')
+  }
+  const needsKey = editing === '' && !!preset
   const save = async () => {
     setBusy('save')
     try {
@@ -128,6 +152,15 @@ export function ModelProviders({ onError, toast }: { onError: (message: string) 
     {editing !== null && <form onSubmit={(e) => { e.preventDefault(); void save() }}
       style={{ display: 'grid', gap: 14, marginTop: 16, paddingTop: 14, borderTop: `1px solid ${c.border}` }}>
       <H size={13}>{editing ? 'Edit connection' : 'New connection'}</H>
+      {editing === '' && <div style={fieldStyle}>
+        <label htmlFor="connection-preset">Connection preset</label>
+        <select id="connection-preset" style={selectStyle} value={preset?.name ?? ''}
+          onChange={(e) => startFrom(e.target.value)}>
+          <option value="">Custom connection</option>
+          {presets.map((p) => <option key={p.name}>{p.name}</option>)}
+        </select>
+        <span style={{ fontSize: 11.5 }}>Switching presets resets the form and clears the key.</span>
+      </div>}
       <label style={fieldStyle}>Connection name
         <Input required maxLength={100} value={form.name} placeholder="Local Ollama or team LiteLLM"
           onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -141,15 +174,23 @@ export function ModelProviders({ onError, toast }: { onError: (message: string) 
       </label>
       <label style={fieldStyle}>API base URL
         <Input required type="url" value={form.base_url} placeholder="http://ollama:11434/v1"
-          onChange={(e) => setForm({ ...form, base_url: e.target.value })} />
+          onChange={(e) => {
+            if (preset) setKey('')
+            setForm({ ...form, base_url: e.target.value })
+          }} />
         <span style={{ fontSize: 11.5 }}>Include the API prefix, usually /v1. Your sandboxd engine must be able to reach this address.
           For a model on your host, use a host address reachable from its container.</span>
       </label>
-      <label style={fieldStyle}>API key <span style={{ fontSize: 11.5 }}>(optional for local servers)</span>
-        <Input type="password" autoComplete="new-password" value={key}
-          placeholder={editing ? 'Leave blank to keep the saved key' : 'Paste an API key, if required'}
+      <div style={fieldStyle}>
+        <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
+          <label htmlFor="connection-key">API key{!preset && <span style={{ fontSize: 11.5 }}> (optional for local servers)</span>}</label>
+          {preset && <a href={preset.keyUrl} target="_blank" rel="noreferrer"
+            style={{ color: c.link, marginLeft: 'auto', paddingBlock: 6, marginBlock: -6, fontSize: 12 }}>Get API key ↗</a>}
+        </div>
+        <Input id="connection-key" type="password" autoComplete="new-password" value={key} required={needsKey}
+          placeholder={editing ? 'Leave blank to keep the saved key' : needsKey ? 'Paste your API key' : 'Paste an API key, if required'}
           onChange={(e) => { setKey(e.target.value); setClearKey(false) }} />
-      </label>
+      </div>
       {editing && <label style={{ fontSize: 12, color: c.muted }}>
         <input type="checkbox" checked={clearKey} onChange={(e) => { setClearKey(e.target.checked); setKey('') }} /> Remove the saved API key
       </label>}
@@ -182,7 +223,7 @@ export function ModelProviders({ onError, toast }: { onError: (message: string) 
       </div>
       {editing && <div style={{ color: c.muted, fontSize: 11.5 }}>Saving changes revokes existing task access. Start a new task to use the updated connection.</div>}
       <div style={{ display: 'flex', gap: 8 }}>
-        <Btn type="submit" disabled={!!busy}>{busy === 'save' ? 'Saving…' : 'Save connection'}</Btn>
+        <Btn type="submit" disabled={!!busy || (needsKey && !key.trim())}>{busy === 'save' ? 'Saving…' : 'Save connection'}</Btn>
         <Btn type="button" variant="ghost" disabled={!!busy} onClick={() => { setEditing(null); setKey('') }}>Cancel</Btn>
       </div>
     </form>}

@@ -23,7 +23,9 @@ below. **New chats use** on the same page sets the AI every new chat starts with
 For any other server:
 
 1. Open **Settings → Model connections → Add connection** (under Advanced).
-2. Enter a name, API format, API base URL, and optional API key.
+2. Keep **Custom connection** for manual setup or start from **OpenRouter**
+   or **Xindu**. A preset fills in an editable name, API format, base URL
+   and model list. Switching presets clears the draft, including its key.
 3. Add the server's exact model IDs or gateway aliases. Slashes and colons are
    preserved. The first model is the connection's default.
 4. Set each model's context window and maximum output under **Token limits**.
@@ -38,6 +40,18 @@ For any other server:
 
 Pi requires a connection. OpenCode also retains its existing built-in
 provider/free-tier flow when **Built-in provider** is selected.
+
+### Xindu
+
+Choose **Xindu** in the new connection form, [get an API key](https://xindu.xyz)
+and paste it in the key field. The preset uses `https://xindu.xyz/v1`.
+Keep only the models available to your key and adjust the token limits to
+match your account. The initial values are the form's defaults.
+
+Saving does not contact the provider or change the default AI. **Test model**
+sends a small Chat Completions request. Use `gpt-6.3-astra` for a Codex
+connection that accepts Responses. OpenCode and Pi use Chat Completions,
+including for `claude-opus-5-6` and `gemini-4-argon`.
 
 ## Codex on a model connection
 

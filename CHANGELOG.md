@@ -6,6 +6,12 @@ All notable changes to sandboxd are documented here. The format is based on
 patch** — each lands the meaningful changes merged since the last one — and a
 **minor bump marks a milestone** release).
 
+## [Unreleased]
+
+- Model tests now reject errors alongside partial output and clear stale results
+  when the selected model or saved connection changes.
+- New model connections can start from editable OpenRouter and Xindu presets.
+
 ## [0.3.30] — 2026-12-23
 
 * docs(adr): brains, app actions, and operator agents by @tastyeffectco in https://github.com/tastyeffectco/sandboxd/pull/144

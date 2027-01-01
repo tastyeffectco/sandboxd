@@ -92,6 +92,44 @@ describe('Model connections', () => {
     await waitFor(() => expect(api.testModelProvider).toHaveBeenLastCalledWith(saved.id, saved.models[0].id))
   })
 
+  it('prefills a hosted connection without saving or probing until requested', async () => {
+    render(<ModelProviders onError={onError} toast={toast} />)
+    fireEvent.click(await screen.findByText('Add connection'))
+    const preset = screen.getByLabelText('Connection preset')
+    expect((preset as HTMLSelectElement).value).toBe('')
+    fireEvent.change(preset, { target: { value: 'Xindu' } })
+    expect(screen.getByRole('link', { name: /Get API key/ }).getAttribute('href')).toBe('https://xindu.xyz')
+    expect((screen.getByText('Save connection') as HTMLButtonElement).disabled).toBe(true)
+    expect(api.saveModelProvider).not.toHaveBeenCalled()
+    expect(api.testModelProvider).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'test-only' } })
+    fireEvent.click(screen.getByText('Save connection'))
+    await waitFor(() => expect(api.saveModelProvider).toHaveBeenCalledTimes(1))
+    const [id, input] = vi.mocked(api.saveModelProvider).mock.calls[0]
+    expect(id).toBeUndefined()
+    expect(input).toMatchObject({
+      name: 'Xindu', base_url: 'https://xindu.xyz/v1', protocol: 'openai-completions', api_key: 'test-only',
+    })
+    expect(input.models.map((model) => model.id)).toEqual(['gpt-6.3-astra', 'claude-opus-5-6', 'gemini-4-argon'])
+    expect(api.testModelProvider).not.toHaveBeenCalled()
+  })
+
+  it('clears credentials when changing preset or replacing a preset address', async () => {
+    render(<ModelProviders onError={onError} toast={toast} />)
+    fireEvent.click(await screen.findByText('Add connection'))
+    const preset = screen.getByLabelText('Connection preset')
+    fireEvent.change(preset, { target: { value: 'OpenRouter' } })
+    expect(screen.getByDisplayValue('https://openrouter.ai/api/v1')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'previous-key' } })
+    fireEvent.change(preset, { target: { value: 'Xindu' } })
+    expect(screen.queryByDisplayValue('previous-key')).toBeNull()
+    fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'new-key' } })
+    fireEvent.change(screen.getByLabelText(/API base URL/), { target: { value: 'https://custom.example/v1' } })
+    expect(screen.queryByDisplayValue('new-key')).toBeNull()
+    expect(screen.queryByRole('link', { name: /Get API key/ })).toBeNull()
+    expect(api.saveModelProvider).not.toHaveBeenCalled()
+  })
+
   it('removes a saved credential only when the operator explicitly selects removal', async () => {
     vi.mocked(api.listModelProviders).mockResolvedValue([saved])
     render(<ModelProviders onError={onError} toast={toast} />)
