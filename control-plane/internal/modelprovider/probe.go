@@ -83,10 +83,12 @@ func (s *Service) Probe(ctx context.Context, id, model string) error {
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	var result struct {
+		Error   *json.RawMessage  `json:"error"`
 		Choices []json.RawMessage `json:"choices"`
 		Content []json.RawMessage `json:"content"`
 	}
-	if err != nil || json.Unmarshal(body, &result) != nil ||
+	// Gateways may return an error and partial output in the same HTTP 200 response.
+	if err != nil || json.Unmarshal(body, &result) != nil || result.Error != nil ||
 		(c.Protocol == OpenAI && len(result.Choices) == 0) || (c.Protocol == Anthropic && len(result.Content) == 0) {
 		return errors.New("provider returned an unexpected inference response")
 	}
