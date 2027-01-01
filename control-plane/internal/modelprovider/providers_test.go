@@ -462,3 +462,41 @@ func TestProxyForwardsCodexResponsesRequests(t *testing.T) {
 		t.Error("accepted another operation")
 	}
 }
+
+func TestProbeRejectsErrorsAlongsidePartialOutput(t *testing.T) {
+	for _, tc := range []struct {
+		protocol string
+		output   string
+	}{
+		{OpenAI, `"choices":[{"message":{"role":"assistant","content":"partial"}}]`},
+		{Anthropic, `"content":[{"type":"text","text":"partial"}]`},
+	} {
+		t.Run(tc.protocol, func(t *testing.T) {
+			s, _ := testService(t)
+			var calls atomic.Int32
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				errValue := `{"message":"private upstream detail"}`
+				if calls.Add(1) == 2 {
+					errValue = "null"
+				}
+				io.WriteString(w, `{"error":`+errValue+`,`+tc.output+`}`)
+			}))
+			defer upstream.Close()
+			ctx := context.Background()
+			c, err := s.Save(ctx, "", Input{
+				Name: "Gateway", Protocol: tc.protocol, BaseURL: upstream.URL,
+				Models: []Model{{ID: "test-model"}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Probe(ctx, c.ID, "test-model"); err == nil || strings.Contains(err.Error(), "private") {
+				t.Fatalf("expected a sanitized error for a partial response, got %v", err)
+			}
+			if err := s.Probe(ctx, c.ID, "test-model"); err != nil {
+				t.Fatalf("error: null alongside valid output: %v", err)
+			}
+		})
+	}
+}

@@ -60,6 +60,38 @@ describe('Model connections', () => {
     expect(input).not.toHaveProperty('api_key')
   })
 
+  it('only shows a test result for the selected model', async () => {
+    const models = [...saved.models, { ...saved.models[0], id: 'second' }]
+    vi.mocked(api.listModelProviders).mockResolvedValue([{ ...saved, models }])
+    render(<ModelProviders onError={onError} toast={toast} />)
+    const select = await screen.findByLabelText('Test model for Local gateway')
+    fireEvent.click(screen.getByText('Test model'))
+    await screen.findByText('Model responded successfully.')
+    fireEvent.change(select, { target: { value: 'second' } })
+    expect(screen.queryByText('Model responded successfully.')).toBeNull()
+    expect(api.testModelProvider).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByText('Test model'))
+    await screen.findByText('Model responded successfully.')
+    expect(api.testModelProvider).toHaveBeenLastCalledWith(saved.id, 'second')
+  })
+
+  it('discards a removed test model and its result after editing the connection', async () => {
+    const models = [...saved.models, { ...saved.models[0], id: 'outdated' }]
+    vi.mocked(api.listModelProviders).mockResolvedValueOnce([{ ...saved, models }]).mockResolvedValue([saved])
+    render(<ModelProviders onError={onError} toast={toast} />)
+    const select = await screen.findByLabelText('Test model for Local gateway')
+    fireEvent.change(select, { target: { value: 'outdated' } })
+    fireEvent.click(screen.getByText('Test model'))
+    await screen.findByText('Model responded successfully.')
+    fireEvent.click(screen.getByText('Edit'))
+    fireEvent.click(screen.getAllByText('Remove model')[1])
+    fireEvent.submit(screen.getByText('Save connection').closest('form')!)
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Model connection saved'))
+    expect(screen.queryByText('Model responded successfully.')).toBeNull()
+    fireEvent.click(screen.getByText('Test model'))
+    await waitFor(() => expect(api.testModelProvider).toHaveBeenLastCalledWith(saved.id, saved.models[0].id))
+  })
+
   it('removes a saved credential only when the operator explicitly selects removal', async () => {
     vi.mocked(api.listModelProviders).mockResolvedValue([saved])
     render(<ModelProviders onError={onError} toast={toast} />)

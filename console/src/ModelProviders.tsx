@@ -19,8 +19,7 @@ export function ModelProviders({ onError, toast }: { onError: (message: string) 
   const [clearKey, setClearKey] = useState(false)
   const [busy, setBusy] = useState('')
   const [confirmDelete, setConfirmDelete] = useState('')
-  const [testResults, setTestResults] = useState<Record<string, string>>({})
-  const [testModels, setTestModels] = useState<Record<string, string>>({})
+  const [checks, setChecks] = useState<Record<string, { model: string; message?: string }>>({})
 
   const load = useCallback(async () => {
     try { setProviders(await api.listModelProviders()) }
@@ -38,7 +37,12 @@ export function ModelProviders({ onError, toast }: { onError: (message: string) 
     setBusy('save')
     try {
       const input = { ...form, ...(key ? { api_key: key } : clearKey ? { api_key: '' } : {}) }
-      await api.saveModelProvider(editing || undefined, input)
+      const saved = await api.saveModelProvider(editing || undefined, input)
+      setChecks((current) => {
+        const next = { ...current }
+        delete next[saved.id]
+        return next
+      })
       setEditing(null); setKey(''); setClearKey(false)
       await load(); toast('Model connection saved')
     } catch (e) { onError((e as Error).message) }
@@ -53,12 +57,14 @@ export function ModelProviders({ onError, toast }: { onError: (message: string) 
     finally { setBusy('') }
   }
   const test = async (p: ModelProvider) => {
+    const model = checks[p.id]?.model ?? p.models[0].id
+    const report = (message: string) => setChecks((r) => ({ ...r, [p.id]: { model, message } }))
     setBusy(p.id)
-    setTestResults((r) => ({ ...r, [p.id]: 'Sending a small test request…' }))
+    report('Sending a small test request…')
     try {
-      await api.testModelProvider(p.id, testModels[p.id] || p.models[0].id)
-      setTestResults((r) => ({ ...r, [p.id]: 'Model responded successfully.' }))
-    } catch (e) { setTestResults((r) => ({ ...r, [p.id]: (e as Error).message })) }
+      await api.testModelProvider(p.id, model)
+      report('Model responded successfully.')
+    } catch (e) { report((e as Error).message) }
     finally { setBusy('') }
   }
   const updateModel = (index: number, patch: Partial<ModelProviderInput['models'][number]>) =>
@@ -100,13 +106,17 @@ export function ModelProviders({ onError, toast }: { onError: (message: string) 
       <div style={{ ...mono, color: c.muted, fontSize: 11.5, margin: '7px 0', overflowWrap: 'anywhere' }}>{p.base_url}</div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <select aria-label={`Test model for ${p.name}`} style={{ ...selectStyle, maxWidth: '100%' }}
-          value={testModels[p.id] || p.models[0].id} onChange={(e) => setTestModels((m) => ({ ...m, [p.id]: e.target.value }))}>
+          value={checks[p.id]?.model ?? p.models[0].id} disabled={busy === p.id}
+          onChange={(e) => {
+            const model = e.target.value
+            setChecks((r) => ({ ...r, [p.id]: { model } }))
+          }}>
           {p.models.map((m) => <option key={m.id} value={m.id}>{m.id}</option>)}
         </select>
         <Btn sm variant="ghost" disabled={!!busy} onClick={() => void test(p)}>Test model</Btn>
         <span style={{ color: c.muted2, fontSize: 11 }}>Sends a small request; provider charges may apply.</span>
       </div>
-      {testResults[p.id] && <div role="status" style={{ marginTop: 8, fontSize: 12 }}>{testResults[p.id]}</div>}
+      {checks[p.id]?.message && <div role="status" style={{ marginTop: 8, fontSize: 12 }}>{checks[p.id]?.message}</div>}
       {confirmDelete === p.id && <div role="alert" style={{ padding: 10, marginTop: 8, background: c.panel2, borderRadius: 6, fontSize: 12 }}>
         Remove this connection? Active tasks using it will lose access.
         <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
